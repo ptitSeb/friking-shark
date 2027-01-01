@@ -677,6 +677,7 @@ COpenGLViewport::COpenGLViewport(void)
 {
 	m_piCallBack=NULL;
 	m_bVerticalSync=false;
+	m_bExitRequested=false;
 
 #ifdef WIN32
 	m_nLastMouseMoveX=-100000;
@@ -1338,63 +1339,78 @@ void COpenGLViewport::EnterLoop()
 #ifdef WIN32
 	while(m_hWnd)
 	{
-		MSG msg;
-		while(PeekMessage(&msg,NULL,0,0,FALSE))
-		{
-			if(msg.hwnd==m_hWnd && msg.message==WM_GL_VIEWPORT_END_LOOP)
-			{
-				PeekMessage(&msg,NULL,0,0,TRUE);
-				InvalidateRect(msg.hwnd,NULL,FALSE);
-				return;
-			}
-			GetMessage(&msg,NULL,0,0);
-			TranslateMessage(&msg);
-			DispatchMessage(&msg);
-		}
-		if(m_hWnd)
-		{
-			InvalidateRect(m_hWnd,NULL,FALSE);
-		}
+		if(!ProcessFrame()){return;}
 	}
 #elif defined(USE_SDL2)
-	SDL_Event event;
 	int nLoopId=++m_nLoopDepth;
 
 	while(m_pWindow!=NULL && m_nLoopDepth>=nLoopId && !m_bSDLExit)
 	{
-		while(m_pWindow!=NULL && SDL_PollEvent(&event))
-		{
-			bool bBreakLoop=false;
-			ProcessSDLEvent(event,&bBreakLoop);
-			if(bBreakLoop){return;}
-		}
-		SDL_GL_MakeCurrent(m_pWindow, m_pContext);
-		Render();
+		if(!ProcessFrame()){return;}
 	}
 #else
-	XEvent event;
 	int nLoopId=++m_nLoopDepth;
 
 	while(m_XWindow!=None && m_nLoopDepth>=nLoopId && !m_bXExit)
 	{	
-		while(m_XWindow!=None && XCheckWindowEvent(m_pXDisplay,m_XWindow,X_WINDOWS_EVENT_MASK,&event))
-		{
-			bool bBreakLoop=false;
-			ProcessXEvent(event,&bBreakLoop);
-			if(bBreakLoop){return;}
-		}
-		glXMakeCurrent(m_pXDisplay,m_XWindow,m_pGLXContext);
-		Render();
+		if(!ProcessFrame()){return;}
 	}
-
 #endif
 }
+
+bool COpenGLViewport::ProcessFrame()
+{
+#ifdef WIN32
+	MSG msg;
+	while(PeekMessage(&msg,NULL,0,0,FALSE))
+	{
+		if(msg.hwnd==m_hWnd && msg.message==WM_GL_VIEWPORT_END_LOOP)
+		{
+			PeekMessage(&msg,NULL,0,0,TRUE);
+			InvalidateRect(msg.hwnd,NULL,FALSE);
+			return false;
+		}
+		GetMessage(&msg,NULL,0,0);
+		TranslateMessage(&msg);
+		DispatchMessage(&msg);
+	}
+	if(m_hWnd)
+	{
+		InvalidateRect(m_hWnd,NULL,FALSE);
+	}
+#elif defined(USE_SDL2)
+	SDL_Event event;
+	while(m_pWindow!=NULL && SDL_PollEvent(&event))
+	{
+		bool bBreakLoop=false;
+		ProcessSDLEvent(event,&bBreakLoop);
+		if(bBreakLoop){return false;}
+	}
+	if(m_pWindow==NULL || m_bSDLExit){return false;}
+	SDL_GL_MakeCurrent(m_pWindow, m_pContext);
+	Render();
+#else
+	XEvent event;
+	while(m_XWindow!=None && XCheckWindowEvent(m_pXDisplay,m_XWindow,X_WINDOWS_EVENT_MASK,&event))
+	{
+		bool bBreakLoop=false;
+		ProcessXEvent(event,&bBreakLoop);
+		if(bBreakLoop){return false;}
+	}
+	if(m_XWindow==None || m_bXExit){return false;}
+	glXMakeCurrent(m_pXDisplay,m_XWindow,m_pGLXContext);
+	Render();
+#endif
+	return !m_bExitRequested;
+}
+
 void COpenGLViewport::ExitLoop()
 {
 #ifdef WIN32
 	PostMessage(m_hWnd,WM_GL_VIEWPORT_END_LOOP,0,0);
 #else
 	if(m_nLoopDepth>0){m_nLoopDepth--;}
+	else{m_bExitRequested=true;}
 #endif
 }
 
@@ -1541,7 +1557,10 @@ void  COpenGLViewport::ShowMouseCursor(bool bShow)
 
 bool COpenGLViewport::DetectDrag(double dx,double dy)
 {
-#ifdef WIN32
+#ifdef __EMSCRIPTEN__
+	// Nested loops aren't possible in browsers.
+	return false;
+#elif defined(WIN32)
 	unsigned int w=0,h=0;
 	GetSize(&w,&h);
 	GUITHREADINFO threadInfo={0};
@@ -1734,7 +1753,7 @@ bool COpenGLViewport::SetVideoMode(SVideoMode *pMode)
 
 #ifndef WIN32
 #ifdef USE_SDL2
-bool COpenGLViewport::WaitForSDLEvent(int nEventType)
+void COpenGLViewport::WaitForSDLEvent(int nEventType)
 {
 	SDL_Event event;
 	do
@@ -1875,7 +1894,7 @@ bool COpenGLViewport::GetFirstXineramaScreen(int *pX,int *pY,int *pW,int *pH)
 	return bRet;
 }
 
-bool COpenGLViewport::WaitForXEvent(int nEventType)
+void COpenGLViewport::WaitForXEvent(int nEventType)
 {
 	XEvent event;
 	do

@@ -62,7 +62,7 @@ public:
 	void OnInitDialog();
 	void OnKeyDown(int nKey,bool *pbProcessed);
 	
-	bool SelectOptions(IGameWindow *piParent,EGameMode *pMode,EGameDifficulty *pDifficulty,unsigned int *pnSelectedLevel);
+	void SelectOptions(IGameWindow *piParent,EGameMode *pMode,EGameDifficulty *pDifficulty,unsigned int *pnSelectedLevel,std::function<void(bool)> fOnDone);
 	
 	// IGameButtonEvents
 

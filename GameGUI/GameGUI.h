@@ -19,6 +19,7 @@
 #ifndef __GAME_GUI__
 #define __GAME_GUI__
 
+#include <functional>
 #include <GameRunTimeLib.h>
 #include <GameGraphics.h>
 
@@ -100,6 +101,10 @@ public:
 
 	virtual void EnterGUILoop()=0; 
 	virtual void ExitGUILoop()=0; 
+	// One frame, for main loops that are driven from outside (browsers). Returns false at the end.
+	virtual bool ProcessFrame()=0;
+	// Runs the function before the next frame is drawn, outside of any event handler.
+	virtual void RunOnNextFrame(std::function<void()> fFunction)=0;
 
 	virtual void				GetWindowSize(SGameSize	*pSize)=0; // Rectangulo de la ventana de windows
 
@@ -217,7 +222,10 @@ class IGameDialog: virtual public IGameWindow
 {	
 public:
 
+	// Waits in a nested loop until the dialog is closed. Not available in browsers.
 	virtual int	Execute(IGameWindow *piParent)=0;
+	// Opens the dialog and returns at once. fOnDone gets the result when the dialog has been closed.
+	virtual void ExecuteAsync(IGameWindow *piParent,std::function<void(int)> fOnDone)=0;
 };
 
 class IGameWindowEvents
@@ -340,6 +348,7 @@ class IGameGUIConfirmDialog: virtual public ISystemUnknown
 public:
 
 	virtual bool Confirm(IGameWindow *piParent,std::string sText,std::string sTitle,EMessageDialogType eType)=0;
+	virtual void ConfirmAsync(IGameWindow *piParent,std::string sText,std::string sTitle,EMessageDialogType eType,std::function<void(bool)> fOnDone)=0;
 };
 
 class IGameGUIColorDialogCallback

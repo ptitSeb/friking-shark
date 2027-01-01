@@ -169,6 +169,8 @@ public:
 
 	virtual void EnterLoop()=0;
 	virtual void ExitLoop()=0;
+	// Processes the events and draws one frame. Returns false if the loop has to end.
+	virtual bool ProcessFrame()=0;
 
 	virtual void		SetCaption(std::string sCaption)=0;
 	virtual std::string GetCaption()=0;

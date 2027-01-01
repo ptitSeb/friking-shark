@@ -297,6 +297,12 @@ void CGameInterface::StopManuallyWithCourtain()
 	CloseCourtain();
 }
 
+void CGameInterface::FinishGameOver()
+{
+	m_eState=eGameInterfaceState_GameOverCourtain;
+	CloseCourtain();
+}
+
 void CGameInterface::ResetGame()
 {
 	if(!m_bGameSystemInitialized){return;}
@@ -485,15 +491,16 @@ void CGameInterface::OnDraw(IGenericRender *piRender)
 		m_bPlayerKilledOnPreviousFrame=false;
 		if(m_nLivesLeft==0)
 		{
+			// The curtain closes after the dialogs, see FinishGameOver().
+			m_eState=eGameInterfaceState_GameOverDialogs;
 			NOTIFY_EVENT(IGameInterfaceWindowEvents,OnScenarioFinished(eScenarioFinishedReason_GameOver));
-			m_eState=eGameInterfaceState_GameOverCourtain;
 		}
 		else
 		{
 			NOTIFY_EVENT(IGameInterfaceWindowEvents,OnPlayerKilled());
 			m_eState=eGameInterfaceState_KilledCourtain;
+			CloseCourtain();
 		}		
-		CloseCourtain();
 	}	
 
 	m_FrameManagerWrapper.m_piFrameManager->ProcessFrame();

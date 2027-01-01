@@ -26,7 +26,12 @@
 #include "InterfaceLeakAPI.h"
 #ifdef USE_SDL2
 #include <SDL2/SDL.h>
+#ifndef __EMSCRIPTEN__
 #include <SDL2/SDL_ttf.h>
+#endif
+#endif
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
 #endif
 
 #ifdef AMIGAOS4
@@ -36,7 +41,6 @@ static const char* __attribute__((used)) stackcookie = "$STACK: 1000000";
 CGameEngineApp theApp;
 
 DECLARE_CUSTOM_WRAPPER1(CGameGUIManagerWrapper,IGameGUIManager,m_piInterface)
-DECLARE_CUSTOM_WRAPPER1(CGameWindowWrapper,IGameWindow,m_piWindow)
 
 string g_sRootFolder;
 string g_sExecutableFolder;
@@ -46,13 +50,18 @@ CGameEngineApp::CGameEngineApp()
 {
 }
 
-void CGameEngineApp::Run()
+// They live from StartGame() to EndGame(). Releasing the last reference deletes the system manager.
+static ISystemManager *g_piSystemManager=NULL;
+static CSystemLoaderHelper *g_pSystemLoader=NULL;
+static ISystem *g_piGameSystem=NULL;
+static CGameGUIManagerWrapper g_GUIManager;
+
+static bool StartGame()
 {
 	CConfigFile             configFile;
-	CSystemLoaderHelper     systemLoader;
 
-	ISystemManager *piSystemManager=GetSystemManager();
-	ISystemManagerPathControl *piPathControl=QI(ISystemManagerPathControl,piSystemManager);
+	g_piSystemManager=GetSystemManager();
+	ISystemManagerPathControl *piPathControl=QI(ISystemManagerPathControl,g_piSystemManager);
 	if(piPathControl)
 	{
 		// Add executable folder as library path
@@ -62,6 +71,7 @@ void CGameEngineApp::Run()
 		std::string sCurrentPath=AppendPathSeparator(GetWorkingFolder());
 		piPathControl->AddLibraryPath(sCurrentPath);
 	}
+	REL(piPathControl);
 
 	if(g_sRootFolder!="")
 	{
@@ -71,50 +81,66 @@ void CGameEngineApp::Run()
 			RTTRACE("CGameEngineApp::Run -> Error setting root folder to %s",g_sRootFolder.c_str());
 		}
 	}
-	if(configFile.Open(g_sInitialConfigFile))
-	{
-		CSystemLoaderHelper guiSystem;
-
-		ISystem *piGameSystem=guiSystem.LoadSystem(configFile.GetRoot(),"GameGUI");
-		if(piGameSystem)
-		{
-			CGameWindowWrapper  mainWindow;
-			CGameGUIManagerWrapper   guiManager;
-			guiManager.Attach("GameGUI","GUIManager");
-			guiManager.m_piInterface->EnterGUILoop();
-			mainWindow.Detach();
-			guiManager.Detach();
-
-			piGameSystem->Destroy();
-		}
-		else
-		{
-			RTTRACE("CGameEngineApp::Run -> Failed to create GameGUI system");
-		}
-
-		REL(piGameSystem);
-	}
-	else
+	if(!configFile.Open(g_sInitialConfigFile))
 	{
 		RTTRACE("CGameEngineApp::Run -> Failed to open configuration file %s",g_sInitialConfigFile.c_str());
+		return false;
 	}
-	REL(piPathControl);
 
-
-	if(piSystemManager->DebugGetRegisteredObjectCount())
+	g_pSystemLoader=new CSystemLoaderHelper;
+	g_piGameSystem=g_pSystemLoader->LoadSystem(configFile.GetRoot(),"GameGUI");
+	if(!g_piGameSystem)
 	{
-		RTTRACE("CGameEngineApp::Run() -> %d leaked objects!!!!",piSystemManager->DebugGetRegisteredObjectCount());
+		RTTRACE("CGameEngineApp::Run -> Failed to create GameGUI system");
+		return false;
+	}
+	g_GUIManager.Attach("GameGUI","GUIManager");
+	return g_GUIManager.m_piInterface!=NULL;
+}
+
+static void EndGame()
+{
+	g_GUIManager.Detach();
+	if(g_piGameSystem){g_piGameSystem->Destroy();}
+	REL(g_piGameSystem);
+	delete g_pSystemLoader;
+	g_pSystemLoader=NULL;
+
+	if(g_piSystemManager->DebugGetRegisteredObjectCount())
+	{
+		RTTRACE("CGameEngineApp::Run() -> %d leaked objects!!!!",g_piSystemManager->DebugGetRegisteredObjectCount());
 		std::map<ISystemObject *,std::string>  mObjects;
 		std::map<ISystemObject *,std::string>::iterator i;
-		piSystemManager->DebugGetRegisteredObjects(&mObjects);
+		g_piSystemManager->DebugGetRegisteredObjects(&mObjects);
 		for(i=mObjects.begin();i!=mObjects.end();i++)
 		{
 			RTTRACE("CGameEngineApp::Run() -> Leaked object: %s",i->second.c_str());
 		}
 	} 
-
-	REL(piSystemManager);
+	REL(g_piSystemManager);
 }
+
+#ifdef __EMSCRIPTEN__
+static void ProcessFrame()
+{
+	if(g_GUIManager.m_piInterface->ProcessFrame()){return;}
+	emscripten_cancel_main_loop();
+	EndGame();
+	if(BenchmarkIsActive()){BenchmarkPrintResults();}
+}
+
+void CGameEngineApp::Run()
+{
+	if(!StartGame()){abort();}
+	emscripten_set_main_loop(ProcessFrame,0,0);
+}
+#else
+void CGameEngineApp::Run()
+{
+	if(StartGame()){g_GUIManager.m_piInterface->EnterGUILoop();}
+	EndGame();
+}
+#endif
 
 void CGameEngineApp::InterpretCommandLine(std::string sExecutableFolder,std::vector<std::string> &vParams)
 {
@@ -215,6 +241,9 @@ int main(int argc, char *argv[])
 	}
 	theApp.InterpretCommandLine(sFolder,vParams);
 	theApp.Run();
+#ifdef __EMSCRIPTEN__
+	return 0;
+#endif
 	if(BenchmarkIsActive()){BenchmarkPrintResults();}
 #ifdef USE_SDL2
 	TTF_Quit();

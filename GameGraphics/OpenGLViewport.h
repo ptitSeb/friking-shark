@@ -65,7 +65,7 @@ class COpenGLViewport: virtual public CSystemObjectBase,virtual public IGenericV
 		bool 		 m_bDetectedDrag;
 
 		void SetupSDLWindowParameters();
-		bool WaitForSDLEvent(int nEventType);
+		void WaitForSDLEvent(int nEventType);
 		void ProcessSDLEvent(SDL_Event &event,bool *pbBreakLoop);
 	#else
 		static int CustomXIOErrorHandler(Display*);
@@ -97,12 +97,14 @@ class COpenGLViewport: virtual public CSystemObjectBase,virtual public IGenericV
 		
 		bool GetFirstXineramaScreen(int *pX,int *pY,int *pW,int *pH);
 		void SetupXWindowParameters();
-		bool WaitForXEvent(int nEventType);
+		void WaitForXEvent(int nEventType);
 		void ProcessXEvent(XEvent &event,bool *pbBreakLoop);
 	#endif	
 	#endif
 		
 	SVideoMode  	m_OriginalVideoMode;
+	// ExitLoop() was called, but there is no loop: the frames are driven from outside.
+	bool			m_bExitRequested;
 
 	std::map<unsigned int,std::string> m_mKeyNames;
 
@@ -156,6 +158,7 @@ public:
 	
 	void EnterLoop();
 	void ExitLoop();
+	bool ProcessFrame();
 	
 	
 	void GetCursorPos(int *pX,int *pY);

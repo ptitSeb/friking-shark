@@ -62,10 +62,9 @@ void CGameMenu::OnInitDialog()
 	}
 }
 
-eGameMenuAction CGameMenu::Show(IGameWindow *piParent)
+void CGameMenu::Show(IGameWindow *piParent,std::function<void(eGameMenuAction)> fOnDone)
 {
-	int nRes=Execute(piParent);
-	return (eGameMenuAction)nRes;
+	ExecuteAsync(piParent,[fOnDone](int nResult){fOnDone((eGameMenuAction)nResult);});
 }
 
 void CGameMenu::OnKeyDown(int nKey,bool *pbProcessed)

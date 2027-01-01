@@ -45,11 +45,11 @@ class CHighScoresDialog: virtual public CGameDialogBase,virtual public IHighScor
 	CGenericFontWrapper m_EditionFonts[3];
 	
 	void OnInitDialog();
+	void OnEndDialog();
 	void OnDraw(IGenericRender *piRender);
 	void OnKeyDown(int nKey,bool *pbProcessed);
 	void OnTextChanged(IGameGUIEdit *piControl,std::string sNewText);
 	
-	int	Execute(IGameWindow *piParent);
 	bool Unserialize(ISystemPersistencyNode *piNode);
 	void Destroy();
 
@@ -76,7 +76,7 @@ class CHighScoresDialog: virtual public CGameDialogBase,virtual public IHighScor
 		
 public:
 	
-	void ShowScores(IGameWindow *piParent,IHighScoresTable *piTable, int nScoreToEdit/*-1 to only show the scores*/,bool bFromMainMenu);
+	void ShowScores(IGameWindow *piParent,IHighScoresTable *piTable, int nScoreToEdit/*-1 to only show the scores*/,bool bFromMainMenu,std::function<void()> fOnDone);
 	
 	void OnButtonClicked(IGameGUIButton *piControl);
 	

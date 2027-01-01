@@ -42,7 +42,7 @@ public:
 	void OnEndDialog();
 	void OnKeyDown(int nKey,bool *pbProcessed);
 	
-	bool Show(IGameWindow *piParent);
+	void Show(IGameWindow *piParent,std::function<void()> fOnDone);
 	
 	// IGameButtonEvents
 

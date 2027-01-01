@@ -44,6 +44,10 @@ void CHighScoresDialog::OnInitDialog()
 {
 	CGameDialogBase::OnInitDialog();
 	
+	m_nStartTime=GetTimeStamp();
+	m_bAlreadyFinished=false;
+	if(!m_bFromMainMenu && m_piHighScoresMusicSound){m_piHighScoresMusicSound->Play();}
+	
 	m_nEditConfirmBlinkStart=0;
 	m_nEditCommittedStart=0;
 	
@@ -104,31 +108,32 @@ void CHighScoresDialog::Destroy()
 		delete m_piHighScoresMusicSound;
 		m_piHighScoresMusicSound=NULL;
 	}
+	REL(m_piTable);
 	CGameDialogBase::Destroy();
 }
 
 
-void CHighScoresDialog::ShowScores(IGameWindow *piParent,IHighScoresTable *piTable, int nScoreToEdit, bool bFromMainMenu)
+void CHighScoresDialog::ShowScores(IGameWindow *piParent,IHighScoresTable *piTable, int nScoreToEdit, bool bFromMainMenu,std::function<void()> fOnDone)
 {
+	REL(m_piTable);
 	m_piTable=ADD(piTable);
 	m_bFromMainMenu=bFromMainMenu;
 	m_nScoreToEdit=nScoreToEdit;
 	m_nFirstScoreVisible=(m_nScoreToEdit-(int)m_nRowCount+1);
 	if(m_nFirstScoreVisible<0){m_nFirstScoreVisible=0;}
 	
-	Execute(piParent);
-	m_nScoreToEdit=-1;
-	REL(m_piTable);
+	ExecuteAsync(piParent,[this,fOnDone](int nResult)
+	{
+		m_nScoreToEdit=-1;
+		REL(m_piTable);
+		fOnDone();
+	});
 }
 
-int	CHighScoresDialog::Execute(IGameWindow *piParent)
+void CHighScoresDialog::OnEndDialog()
 {
-	m_nStartTime=GetTimeStamp();
-	m_bAlreadyFinished=false;
-	if(!m_bFromMainMenu && m_piHighScoresMusicSound){m_piHighScoresMusicSound->Play();}
-	int nRes=CGameDialogBase::Execute(piParent);
 	if(!m_bFromMainMenu && m_piHighScoresMusicSound){m_piHighScoresMusicSound->Stop();}
-	return nRes;
+	CGameDialogBase::OnEndDialog();
 }
 
 void CHighScoresDialog::OnKeyDown(int nKey,bool *pbProcessed)

@@ -39,6 +39,8 @@ public:
 	
 	virtual bool LoadScenario(std::string sFileName)=0;
 	virtual void CloseScenario()=0;
+	// The dialogs which were opened by OnScenarioFinished(GameOver) are closed.
+	virtual void FinishGameOver()=0;
 	
 	virtual void	Freeze(bool bFreeze)=0;
 	virtual bool	IsFrozen()=0;
@@ -83,7 +85,7 @@ class IHighScoresDialog: virtual public ISystemUnknown
 {	
 public:
 	
-	virtual void ShowScores(IGameWindow *piParent,IHighScoresTable *piTable,int nScoreToEdit/*-1 to only show the scores*/,bool bFromMainMenu)=0;
+	virtual void ShowScores(IGameWindow *piParent,IHighScoresTable *piTable,int nScoreToEdit/*-1 to only show the scores*/,bool bFromMainMenu,std::function<void()> fOnDone)=0;
 	
 	virtual ~IHighScoresDialog(){}
 };
@@ -92,7 +94,7 @@ class IMainMenu: virtual public ISystemUnknown
 {	
 public:
 	
-	virtual eMainMenuAction Show(IGameWindow *piParent,bool bAllowContinue, bool bAllowLoad)=0;
+	virtual void Show(IGameWindow *piParent,bool bAllowContinue, bool bAllowLoad,std::function<void(eMainMenuAction)> fOnDone)=0;
 	
 	virtual ~IMainMenu(){}
 };
@@ -101,7 +103,7 @@ class IOptionsMenu: virtual public ISystemUnknown
 {	
 public:
 	
-	virtual eOptionsMenuAction Show(IGameWindow *piParent)=0;
+	virtual void Show(IGameWindow *piParent,std::function<void(eOptionsMenuAction)> fOnDone)=0;
 	
 	virtual ~IOptionsMenu(){}
 };
@@ -110,7 +112,7 @@ class IGameMenu: virtual public ISystemUnknown
 {	
 public:
 	
-	virtual eGameMenuAction Show(IGameWindow *piParent)=0;
+	virtual void Show(IGameWindow *piParent,std::function<void(eGameMenuAction)> fOnDone)=0;
 	
 	virtual ~IGameMenu(){}
 };
@@ -119,7 +121,8 @@ class IKeyCaptureDialog: virtual public ISystemUnknown
 {	
 public:
 	
-	virtual bool CaptureKey(IGameWindow *piParent,unsigned int *pKey)=0;
+	// The key is 0 if none was pressed.
+	virtual void CaptureKey(IGameWindow *piParent,std::function<void(unsigned int)> fOnDone)=0;
 	
 	virtual ~IKeyCaptureDialog(){}
 };
@@ -128,7 +131,8 @@ class ILevelOptions: virtual public IGameWindow
 {	
 public:
 	
-	virtual bool SelectOptions(IGameWindow *piParent,EGameMode *pMode,EGameDifficulty *pDifficulty,unsigned int *pnSelectedLevel)=0;
+	// The pointers have to stay valid until the dialog is closed, here and in the following dialogs.
+	virtual void SelectOptions(IGameWindow *piParent,EGameMode *pMode,EGameDifficulty *pDifficulty,unsigned int *pnSelectedLevel,std::function<void(bool)> fOnDone)=0;
 	
 	virtual ~ILevelOptions(){}
 };
@@ -137,7 +141,7 @@ class IAudioOptions: virtual public IGameWindow
 {	
 public:
 	
-	virtual bool Show(IGameWindow *piParent)=0;
+	virtual void Show(IGameWindow *piParent,std::function<void()> fOnDone)=0;
 	
 	virtual ~IAudioOptions(){}
 };
@@ -164,7 +168,7 @@ class ILoadDialog: virtual public IGameWindow
 {	
 public:
 	
-	virtual bool LoadGame(IGameWindow *piParent,std::vector<SGameState> *pvSavedGames,SGameState *pSelected)=0;
+	virtual void LoadGame(IGameWindow *piParent,std::vector<SGameState> *pvSavedGames,SGameState *pSelected,std::function<void(bool)> fOnDone)=0;
 	
 	virtual ~ILoadDialog(){}
 };
@@ -173,7 +177,7 @@ class ISaveDialog: virtual public IGameWindow
 {	
 public:
 	
-	virtual bool SaveGame(IGameWindow *piParent,SGameState *pCurrent,std::vector<SGameState> *pvSavedGames)=0;
+	virtual void SaveGame(IGameWindow *piParent,SGameState *pCurrent,std::vector<SGameState> *pvSavedGames,std::function<void(bool)> fOnDone)=0;
 	
 	virtual ~ISaveDialog(){}
 };
@@ -183,7 +187,7 @@ class IControlsDialog: virtual public IGameWindow
 {	
 public:
 	
-	virtual bool SelectControls(IGameWindow *piParent,IPlayerProfile *piProfile)=0;
+	virtual void SelectControls(IGameWindow *piParent,IPlayerProfile *piProfile,std::function<void()> fOnDone)=0;
 	
 	virtual ~IControlsDialog(){}
 };

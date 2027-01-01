@@ -52,6 +52,7 @@ bool CGameGUIManager::Init(std::string sClass,std::string sName,ISystem *piSyste
 }
 void CGameGUIManager::Destroy()
 {
+	m_vNextFrameFunctions.clear();
 	if(m_Viewport.m_piViewport)
 	{
 	    m_Viewport.m_piViewport->ShowMouseCursor(true);
@@ -140,6 +141,16 @@ void CGameGUIManager::ExitGUILoop()
 	{
 	  m_Viewport.m_piViewport->ExitLoop();
 	}
+}
+
+bool CGameGUIManager::ProcessFrame()
+{
+	return m_Viewport.m_piViewport?m_Viewport.m_piViewport->ProcessFrame():false;
+}
+
+void CGameGUIManager::RunOnNextFrame(std::function<void()> fFunction)
+{
+	m_vNextFrameFunctions.push_back(fFunction);
 }
 
 IGameWindow *CGameGUIManager::GetWindowFromPos(IGameWindow *piWindow,SGamePos *pPosition,bool bOnlyActive)
@@ -251,6 +262,11 @@ void CGameGUIManager::RenderWindow(IGenericRender *piRender,IGameWindow *piWindo
 
 void CGameGUIManager::OnRender()
 {
+	// The functions may add new ones, these have to wait for the next frame.
+	std::vector<std::function<void()> > vFunctions;
+	vFunctions.swap(m_vNextFrameFunctions);
+	for(unsigned int x=0;x<vFunctions.size();x++){vFunctions[x]();}
+
 	SGameSize size;
 	SGameRect sClipRect;
 	GetWindowSize(&size);

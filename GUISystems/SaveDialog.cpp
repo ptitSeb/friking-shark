@@ -51,12 +51,13 @@ void CSaveDialog::OnSavedGameSelected(ISavedGameRow *piControl)
 			{
 				if(x<m_pvSavedGames->size())
 				{
-					if(ConfirmDialog("Overwrite game?","Friking shark",eMessageDialogType_Warning))
+					ConfirmDialogAsync("Overwrite game?","Friking shark",eMessageDialogType_Warning,[this,x](bool bConfirmed)
 					{
+						if(!bConfirmed){UpdateGUI();return;}
 						m_nSelectedGame=x;
 						EndDialog(DIALOG_OK);
-						return;
-					}
+					});
+					return;
 				}
 				else
 				{
@@ -125,25 +126,27 @@ void CSaveDialog::Destroy()
 	CGameDialogBase::Destroy();
 }
 
-bool CSaveDialog::SaveGame(IGameWindow *piParent,SGameState *pCurrent,std::vector<SGameState> *pvSavedGames)
+void CSaveDialog::SaveGame(IGameWindow *piParent,SGameState *pCurrent,std::vector<SGameState> *pvSavedGames,std::function<void(bool)> fOnDone)
 {
 	m_pvSavedGames=pvSavedGames;
 	m_nSelectedGame=-1;
-	int nRes=Execute(piParent);
-	if(nRes==DIALOG_OK)
+	ExecuteAsync(piParent,[this,pCurrent,fOnDone](int nResult)
 	{
-		if(m_nSelectedGame<(int)m_pvSavedGames->size())
+		if(nResult==DIALOG_OK)
 		{
-			(*m_pvSavedGames)[m_nSelectedGame]=*pCurrent;
+			if(m_nSelectedGame<(int)m_pvSavedGames->size())
+			{
+				(*m_pvSavedGames)[m_nSelectedGame]=*pCurrent;
+			}
+			else
+			{
+				m_pvSavedGames->push_back(*pCurrent);
+			}
 		}
-		else
-		{
-			m_pvSavedGames->push_back(*pCurrent);
-		}
-	}
-	m_pvSavedGames=NULL;
-	m_nSelectedGame=0;
-	return nRes==DIALOG_OK;
+		m_pvSavedGames=NULL;
+		m_nSelectedGame=0;
+		fOnDone(nResult==DIALOG_OK);
+	});
 }
 
 void CSaveDialog::OnKeyDown(int nKey,bool *pbProcessed)

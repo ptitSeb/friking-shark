@@ -93,8 +93,7 @@ void COptionsMenu::Destroy()
 	CGameDialogBase::Destroy();
 }
 
-eOptionsMenuAction COptionsMenu::Show(IGameWindow *piParent)
+void COptionsMenu::Show(IGameWindow *piParent,std::function<void(eOptionsMenuAction)> fOnDone)
 {
-	int nRes=Execute(piParent);
-	return (eOptionsMenuAction)nRes;
+	ExecuteAsync(piParent,[fOnDone](int nResult){fOnDone((eOptionsMenuAction)nResult);});
 }

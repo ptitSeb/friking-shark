@@ -843,6 +843,14 @@ bool CGameWindowBase::ConfirmDialog(std::string sText,std::string sTitle,EMessag
 	return bOk;
 }
 
+void CGameWindowBase::ConfirmDialogAsync(std::string sText,std::string sTitle,EMessageDialogType eType,std::function<void(bool)> fOnDone)
+{
+	CConfirmDialogWrapper dialog;
+	dialog.Attach("GameGUI","ConfirmDialog");
+	if(dialog.m_piConfirmDialog){dialog.m_piConfirmDialog->ConfirmAsync(this,sText,sTitle,eType,fOnDone);}
+	else{fOnDone(false);}
+}
+
 bool CGameWindowBase::InputDialog(std::string *psText,std::string sTitle)
 {	
 	CInputDialogWrapper dialog;

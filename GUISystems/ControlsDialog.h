@@ -62,12 +62,14 @@ class CControlsDialog: virtual public CGameDialogBase,virtual public IGameGUIBut
 	void UpdateGUI();
 	
 	void ProcessKeyChange(SKeyMapping *pKeyMapping, unsigned int nIndex);
+	void ProcessCapturedKey(SKeyMapping *pKeyMapping, unsigned int nIndex, unsigned int nKey);
+	void AssignKey(SKeyMapping *pKeyMapping, unsigned int nIndex, unsigned int nKey);
 	
 public:
 	void OnInitDialog();
 	void OnKeyDown(int nKey,bool *pbProcessed);
 	
-	bool SelectControls(IGameWindow *piParent,IPlayerProfile *piProfile);
+	void SelectControls(IGameWindow *piParent,IPlayerProfile *piProfile,std::function<void()> fOnDone);
 	
 	// IGameButtonEvents
 

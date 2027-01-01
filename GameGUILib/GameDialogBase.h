@@ -22,7 +22,13 @@
 class CGameDialogBase :	virtual public CGameWindowBase, virtual public IGameDialog
 {
 	bool m_bExecuting;
+	bool m_bEnding;
 	int	 m_nDialogResult;
+	std::function<void(int)> m_fOnDone; // only for ExecuteAsync()
+	IGameWindow *m_piOldFocus;
+
+	bool StartDialog(IGameWindow *piParent);
+	void FinishDialog();
 
 protected:
 
@@ -36,6 +42,8 @@ public:
 	// IGameDialog
 
 	int	Execute(IGameWindow *piParent);
+	void ExecuteAsync(IGameWindow *piParent,std::function<void(int)> fOnDone);
+	void DestroyWindow();
 
 	void OnKeyDown(int nKey,bool *pbProcessed);
 	void OnWantFocus(bool *pbWant);

@@ -28,7 +28,8 @@ class CGameOverDialog: virtual public CGameDialogBase
 	
 	void OnDraw(IGenericRender *piRender);
 	
-	int	Execute(IGameWindow *piParent);
+	void OnInitDialog();
+	void OnEndDialog();
 	bool Unserialize(ISystemPersistencyNode *piNode);
 	void Destroy();
 	

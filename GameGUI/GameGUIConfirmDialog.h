@@ -60,6 +60,7 @@ public:
 	// IGameGUIButton
 
 	bool Confirm(IGameWindow *piParent,std::string sText,std::string sTitle,EMessageDialogType eType);
+	void ConfirmAsync(IGameWindow *piParent,std::string sText,std::string sTitle,EMessageDialogType eType,std::function<void(bool)> fOnDone);
 
 
 	CGameGUIConfirmDialog(void);

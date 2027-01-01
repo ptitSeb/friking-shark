@@ -40,7 +40,7 @@ public:
 	
 	// IOptionsMenu
 	
-	eOptionsMenuAction Show(IGameWindow *piParent);
+	void Show(IGameWindow *piParent,std::function<void(eOptionsMenuAction)> fOnDone);
 	
 	// IGameButtonEvents
 

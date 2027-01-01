@@ -38,7 +38,7 @@ public:
 	
 	// IGameMenu
 	
-	eGameMenuAction Show(IGameWindow *piParent);
+	void Show(IGameWindow *piParent,std::function<void(eGameMenuAction)> fOnDone);
 	
 	// IGameButtonEvents
 

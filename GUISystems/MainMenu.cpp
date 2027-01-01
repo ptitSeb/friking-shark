@@ -110,10 +110,9 @@ void CMainMenu::Destroy()
 	CGameDialogBase::Destroy();
 }
 
-eMainMenuAction CMainMenu::Show(IGameWindow *piParent,bool bAllowContinue, bool bAllowLoad)
+void CMainMenu::Show(IGameWindow *piParent,bool bAllowContinue, bool bAllowLoad,std::function<void(eMainMenuAction)> fOnDone)
 {
 	m_bAllowLoad=bAllowLoad;
 	m_bAllowContinue=bAllowContinue;
-	int nRes=Execute(piParent);
-	return (eMainMenuAction)nRes;
+	ExecuteAsync(piParent,[fOnDone](int nResult){fOnDone((eMainMenuAction)nResult);});
 }

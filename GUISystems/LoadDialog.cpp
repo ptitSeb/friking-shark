@@ -111,18 +111,20 @@ void CLoadDialog::Destroy()
 	CGameDialogBase::Destroy();
 }
 
-bool CLoadDialog::LoadGame(IGameWindow *piParent,std::vector<SGameState> *pvSavedGames,SGameState *pSelected)
+void CLoadDialog::LoadGame(IGameWindow *piParent,std::vector<SGameState> *pvSavedGames,SGameState *pSelected,std::function<void(bool)> fOnDone)
 {
 	m_pvSavedGames=pvSavedGames;
 	m_nSelectedGame=0;
-	int nRes=Execute(piParent);
-	if(nRes==DIALOG_OK)
+	ExecuteAsync(piParent,[this,pSelected,fOnDone](int nResult)
 	{
-		*pSelected=(*m_pvSavedGames)[m_nSelectedGame];
-	}
-	m_pvSavedGames=NULL;
-	m_nSelectedGame=0;
-	return nRes==DIALOG_OK;
+		if(nResult==DIALOG_OK)
+		{
+			*pSelected=(*m_pvSavedGames)[m_nSelectedGame];
+		}
+		m_pvSavedGames=NULL;
+		m_nSelectedGame=0;
+		fOnDone(nResult==DIALOG_OK);
+	});
 }
 
 void CLoadDialog::OnKeyDown(int nKey,bool *pbProcessed)
