@@ -635,10 +635,11 @@ void CGameInterface::OnDraw(IGenericRender *piRender)
 			
 			m_piParent->GetRealRect(&sParentRect);
 			double dPlayAreaAspectRatio=piCamera->GetAspectRatio();
-			sRect.y=0;
-			sRect.w=sParentRect.h*dPlayAreaAspectRatio;
+			// As large as possible in the middle
+			sRect.w=std::min(sParentRect.w,sParentRect.h*dPlayAreaAspectRatio);
+			sRect.h=sRect.w/dPlayAreaAspectRatio;
 			sRect.x=(sParentRect.w-sRect.w)*0.5;
-			sRect.h=sParentRect.h;
+			sRect.y=(sParentRect.h-sRect.h)*0.5;
 			
 			SetReferenceSystem(eGameGUIReferenceSystem_Absolute);
 			SetRect(&sRect);

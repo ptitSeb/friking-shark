@@ -31,6 +31,9 @@ void WebPageStarted();
 void WebPageSetPlaying(bool bPlaying);
 void WebPageGameEnded();
 
+// The last input came from a finger, not from a mouse or keyboard.
+bool WebPageIsTouch();
+
 // Is a finger on the key for this action? The names are those of the player profile's key mappings.
 bool WebPageIsActionHeld(const char *pAction);
 
@@ -43,8 +46,8 @@ void WebPageSetHiddenHandler(std::function<void()> fHandler);
 bool WebPageAskText(const std::string &sText,int nMaxLength,std::function<void(const std::string&)> fOnText);
 void WebPageCloseText();
 
-// Text files in the browser's storage
-bool WebPageReadStorage(const char *pKey,std::string *psText);
-void WebPageWriteStorage(const char *pKey,const std::string &sText);
+// Copy text files from and to the browser's storage. Files that were never saved stay as they are.
+void WebPageLoadFile(const char *pKey,const char *pFileName);
+void WebPageSaveFile(const char *pKey,const char *pFileName);
 
 #endif

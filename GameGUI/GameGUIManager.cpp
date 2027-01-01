@@ -283,7 +283,11 @@ void CGameGUIManager::OnRender()
 			RenderWindow(m_Render.m_piRender,m_vPopups[x],sClipRect);
 		}
 	}
-	if(m_bShowMouseCursor)
+	bool bDrawMouseCursor=m_bShowMouseCursor;
+#ifdef __EMSCRIPTEN__
+	if(WebPageIsTouch()){bDrawMouseCursor=false;}
+#endif
+	if(bDrawMouseCursor)
 	{
 		m_Render.m_piRender->SetClipRect(0,0,sClipRect.w,sClipRect.h);
 		m_Render.m_piRender->SetOrthographicProjection(size.w,size.h);

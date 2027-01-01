@@ -24,6 +24,8 @@
 #include "MainWindow.h"
 
 #define AVAILABLE_LEVELS 5
+#define HIGH_SCORES_FILE "../Player/HighScores.cfg"
+#define PLAYER_PROFILES_FILE "../Player/PlayerProfiles.cfg"
 
 extern CSystemModuleHelper *g_pSystemModuleHelper;
 
@@ -66,14 +68,7 @@ bool CMainWindow::InitWindow(IGameWindow *piParent,bool bPopup)
 			m_LoadDialog.Attach("GameGUI","LoadDialog");
 			m_SaveDialog.Attach("GameGUI","SaveDialog");
 			m_HighScoresTable.Create("GameGUI","CHighScoresTable","HighScoreTable");
-			if(m_HighScoresConfigFile.Open("../Player/HighScores.cfg"))
-			{
-				m_HighScoresTable.m_piSerializable->Unserialize(m_HighScoresConfigFile.GetNode("Local"));
-			}
-			if(m_PlayerProfileConfigFile.Open("../Player/PlayerProfiles.cfg"))
-			{
-				m_PlayerData.Unserialize(m_PlayerProfileConfigFile.GetNode("Default"));
-			}
+			LoadPlayerData();
 			if(m_PlayerData.m_PlayerProfile.m_piPlayerProfile==NULL)
 			{
 				m_PlayerData.m_PlayerProfile.Create(m_piSystem,"CPlayerProfile","");
@@ -94,8 +89,65 @@ bool CMainWindow::InitWindow(IGameWindow *piParent,bool bPopup)
 		}
 		
 		m_piGUIManager->SetFocus(this);
+#ifdef __EMSCRIPTEN__
+		WebPageSetPauseHandler([this](){if(IsPlaying()){PauseForGameMenu();}});
+		WebPageSetHiddenHandler([this]()
+		{
+			if(IsPlaying()){PauseForGameMenu();}
+			SavePlayerData();
+		});
+#endif
 	}
 	return bResult;
+}
+
+void CMainWindow::LoadPlayerData()
+{
+#ifdef __EMSCRIPTEN__
+	WebPageLoadFile("HighScores",HIGH_SCORES_FILE);
+	WebPageLoadFile("PlayerProfiles",PLAYER_PROFILES_FILE);
+#endif
+	CConfigFile highScores,playerProfiles;
+	if(highScores.Open(HIGH_SCORES_FILE) && highScores.GetNode("Local"))
+	{
+		m_HighScoresTable.m_piSerializable->Unserialize(highScores.GetNode("Local"));
+	}
+	if(playerProfiles.Open(PLAYER_PROFILES_FILE) && playerProfiles.GetNode("Default"))
+	{
+		m_PlayerData.Unserialize(playerProfiles.GetNode("Default"));
+	}
+}
+
+// Called whenever something changes that shall not get lost, because pages and crashed games don't get to Destroy().
+void CMainWindow::SavePlayerData()
+{
+	if(BenchmarkIsActive()){return;}
+	if(m_SoundManager.m_piSoundManager)
+	{
+		m_PlayerData.m_nMasterVolume=m_SoundManager.m_piSoundManager->GetMasterVolume();
+		m_PlayerData.m_nMusicVolume=m_SoundManager.m_piSoundManager->GetGroupVolume("Music");
+		m_PlayerData.m_nSoundFXVolume=m_SoundManager.m_piSoundManager->GetGroupVolume("SoundFX");
+	}
+	
+	// New files each time, so that they don't keep what was deleted.
+	CConfigFile highScores,playerProfiles;
+	if(m_HighScoresTable.m_piSerializable)
+	{
+		m_HighScoresTable.m_piSerializable->Serialize(highScores.AddNode("Local"));
+		highScores.Save(HIGH_SCORES_FILE);
+	}
+	m_PlayerData.Serialize(playerProfiles.AddNode("Default"));
+	playerProfiles.Save(PLAYER_PROFILES_FILE);
+#ifdef __EMSCRIPTEN__
+	WebPageSaveFile("HighScores",HIGH_SCORES_FILE);
+	WebPageSaveFile("PlayerProfiles",PLAYER_PROFILES_FILE);
+#endif
+}
+
+// The player can steer, or is about to after the pause.
+bool CMainWindow::IsPlaying()
+{
+	return m_eStage==eInterfaceStage_Playing || m_eStage==eInterfaceStage_WaitingForContinuePause;
 }
 
 // The demo is already running, next is the level, and then the game exits.
@@ -131,24 +183,11 @@ void CMainWindow::ProcessBenchmark()
 
 void CMainWindow::Destroy()
 {
-	if(m_SoundManager.m_piSoundManager)
-	{
-		m_PlayerData.m_nMasterVolume=m_SoundManager.m_piSoundManager->GetMasterVolume();
-		m_PlayerData.m_nMusicVolume=m_SoundManager.m_piSoundManager->GetGroupVolume("Music");
-		m_PlayerData.m_nSoundFXVolume=m_SoundManager.m_piSoundManager->GetGroupVolume("SoundFX");
-	}
-	
-	if(m_HighScoresTable.m_piSerializable)
-	{
-		m_HighScoresTable.m_piSerializable->Serialize(m_HighScoresConfigFile.AddNode("Local"));
-	}
-	m_PlayerData.Serialize(m_PlayerProfileConfigFile.AddNode("Default"));
-	
-	if(!BenchmarkIsActive())
-	{
-		m_HighScoresConfigFile.Save("../Player/HighScores.cfg");
-		m_PlayerProfileConfigFile.Save("../Player/PlayerProfiles.cfg");
-	}
+	SavePlayerData();
+#ifdef __EMSCRIPTEN__
+	WebPageSetPauseHandler(NULL);
+	WebPageSetHiddenHandler(NULL);
+#endif
 	m_SoundManager.Detach();
 	CGameWindowBase::Destroy();
 }
@@ -170,6 +209,9 @@ void CMainWindow::OnDraw(IGenericRender *piRender)
 			m_piSTBackground->SetText("");
 		}
 		m_eStage=eInterfaceStage_MainMenu;
+#ifdef __EMSCRIPTEN__
+		WebPageStarted();
+#endif
 	}
 	else if(m_eStage==eInterfaceStage_MainMenu && !m_bMainMenuOpen && !BenchmarkIsActive())
 	{
@@ -191,6 +233,7 @@ void CMainWindow::OnDraw(IGenericRender *piRender)
 		
 		m_piGameInterface->LoadScenario(sFile);
 		m_piGameInterface->StartGame(m_PlayerData.m_PlayerProfile.m_piPlayerProfile,&m_PlayerData.m_CurrentGame);
+		SavePlayerData();
 	}
 	else if(m_eStage==eInterfaceStage_LaunchNextLevel)
 	{
@@ -202,6 +245,7 @@ void CMainWindow::OnDraw(IGenericRender *piRender)
 		m_piSTBackground->Show(false);
 		m_piGameInterface->LoadScenario(sFile);
 		m_piGameInterface->StartGame(m_PlayerData.m_PlayerProfile.m_piPlayerProfile,&m_PlayerData.m_CurrentGame);
+		SavePlayerData();
 	}
 	else if(m_eStage==eInterfaceStage_WaitingForContinuePause)
 	{
@@ -221,6 +265,9 @@ void CMainWindow::OnDraw(IGenericRender *piRender)
 			m_piSTBackground->SetText("Ready in 2");
 		}
 	}
+#ifdef __EMSCRIPTEN__
+	WebPageSetPlaying(IsPlaying());
+#endif
 	CGameWindowBase::OnDraw(piRender);
 }
 
@@ -343,6 +390,7 @@ void CMainWindow::OpenOptionsMenu(std::function<void()> fOnBack)
 		}
 		else
 		{
+			SavePlayerData();
 			fOnBack();
 		}
 	});
@@ -379,7 +427,11 @@ void CMainWindow::ProcessGameMenuAction(eGameMenuAction eAction)
 	{
 		m_SaveDialog.m_piSaveDialog->SaveGame(this,&m_PlayerData.m_CurrentGame,&m_PlayerData.m_vSavedGames,[this](bool bSaved)
 		{
-			if(bSaved){ContinueGame();}
+			if(bSaved)
+			{
+				SavePlayerData();
+				ContinueGame();
+			}
 			else{OpenGameMenu();}
 		});
 	}
@@ -474,6 +526,7 @@ void CMainWindow::ShowHighScoresAfterGame(SGameState sGameState)
 	m_piSTBackground->Show(false);
 	m_HighScoresDialog.m_piHighScoresDialog->ShowScores(this,m_HighScoresTable.m_piHighScoresTable,nRow,false,[this]()
 	{
+		SavePlayerData();
 		m_piGameInterface->FinishGameOver();
 	});
 }
@@ -529,6 +582,7 @@ void CMainWindow::OnCheckpoint()
 	m_PlayerData.m_CurrentGame.nWeapon=sGameState.nWeapon;
 	m_PlayerData.m_CurrentGame.nBombs=sGameState.nBombs;
 	m_PlayerData.m_CurrentGame.nCheckpoint=sGameState.nCheckpoint;
+	SavePlayerData();
 }
 
 
@@ -541,4 +595,5 @@ void CMainWindow::OnPlayerKilled()
 	m_PlayerData.m_CurrentGame.nWeapon=sGameState.nWeapon;
 	m_PlayerData.m_CurrentGame.nBombs=sGameState.nBombs;
 	m_PlayerData.m_CurrentGame.nCheckpoint=sGameState.nCheckpoint;
+	SavePlayerData();
 }

@@ -30,6 +30,7 @@ static const unsigned int ACTION_COUNT=sizeof(g_pActions)/sizeof(g_pActions[0]);
 static const unsigned int PAUSE_BUTTON=1<<ACTION_COUNT;
 
 static unsigned int g_nButtons=0;
+static bool g_bTouch=false;
 static std::function<void()> g_fPauseHandler;
 static std::function<void()> g_fHiddenHandler;
 static std::function<void(const std::string&)> g_fTextHandler;
@@ -44,6 +45,8 @@ void WebPageSetPlaying(bool bPlaying)
 	bWasPlaying=bPlaying;
 	EM_ASM({Module.page.setPlaying(!!$0);},bPlaying);
 }
+
+bool WebPageIsTouch(){return g_bTouch;}
 
 bool WebPageIsActionHeld(const char *pAction)
 {
@@ -72,27 +75,27 @@ void WebPageCloseText()
 	EM_ASM({Module.page.closeText();});
 }
 
-bool WebPageReadStorage(const char *pKey,std::string *psText)
+void WebPageLoadFile(const char *pKey,const char *pFileName)
 {
-	char *pText=(char*)EM_ASM_PTR({
+	EM_ASM({
 		const text=Module.page.readStorage(UTF8ToString($0));
-		return text===null?0:stringToNewUTF8(text);
-	},pKey);
-	if(!pText){return false;}
-	*psText=pText;
-	free(pText);
-	return true;
+		if(text){FS.writeFile(UTF8ToString($1),text);}
+	},pKey,pFileName);
 }
 
-void WebPageWriteStorage(const char *pKey,const std::string &sText)
+void WebPageSaveFile(const char *pKey,const char *pFileName)
 {
-	EM_ASM({Module.page.writeStorage(UTF8ToString($0),UTF8ToString($1));},pKey,sText.c_str());
+	EM_ASM({
+		Module.page.writeStorage(UTF8ToString($0),FS.readFile(UTF8ToString($1),{encoding:'utf8'}));
+	},pKey,pFileName);
 }
 
 // What the page calls
 
 extern "C"
 {
+	EMSCRIPTEN_KEEPALIVE void WebSetTouch(int nTouch){g_bTouch=(nTouch!=0);}
+
 	EMSCRIPTEN_KEEPALIVE void WebTouch(unsigned int nButtons)
 	{
 		bool bPause=(nButtons&~g_nButtons&PAUSE_BUTTON)!=0;

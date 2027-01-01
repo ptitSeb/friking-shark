@@ -31,6 +31,8 @@ class CHighScoresDialog: virtual public CGameDialogBase,virtual public IHighScor
 	unsigned int m_nEditCommittedStart;
 	unsigned int m_nStartTime;
 	bool m_bAlreadyFinished;
+	// The player is typing into the page's text field instead of m_piEDName.
+	bool m_bPageAsksName;
 	
 	int          m_nScoreToEdit;
 	int          m_nFirstScoreVisible;

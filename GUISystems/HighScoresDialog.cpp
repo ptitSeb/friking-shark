@@ -23,6 +23,8 @@
 #include "GUISystems.h"
 #include "HighScoresDialog.h"
 
+#define MAX_TYPED_NAME_LENGTH 20
+
 CHighScoresDialog::CHighScoresDialog(void)
 {
 	m_bFromMainMenu=false;
@@ -30,6 +32,7 @@ CHighScoresDialog::CHighScoresDialog(void)
 	m_nFirstScoreVisible=0;
 	m_nStartTime=0;
 	m_bAlreadyFinished=false;
+	m_bPageAsksName=false;
 	m_piHighScoresMusicSound=NULL;
 	m_piTable=NULL;
 	m_nEditConfirmBlinkStart=0;
@@ -76,6 +79,20 @@ void CHighScoresDialog::OnInitDialog()
 			m_piEDName->SetText(row.sName);
 			m_piEDName->SetSelection(0,row.sName.length());
 			m_piGUIManager->SetFocus(m_piEDName);
+#ifdef __EMSCRIPTEN__
+			m_bPageAsksName=WebPageAskText("",MAX_TYPED_NAME_LENGTH,[this](const std::string &sName)
+			{
+				m_bPageAsksName=false;
+				if(m_nScoreToEdit==-1 || m_piTable==NULL){return;}
+				if(sName!="")
+				{
+					m_piEDName->SetText(sName);
+					OnTextChanged(m_piEDName,sName);
+				}
+				m_piEDName->Show(false);
+				m_nEditConfirmBlinkStart=GetTimeStamp();
+			});
+#endif
 		}
 		else
 		{
@@ -133,6 +150,10 @@ void CHighScoresDialog::ShowScores(IGameWindow *piParent,IHighScoresTable *piTab
 void CHighScoresDialog::OnEndDialog()
 {
 	if(!m_bFromMainMenu && m_piHighScoresMusicSound){m_piHighScoresMusicSound->Stop();}
+#ifdef __EMSCRIPTEN__
+	WebPageCloseText();
+	m_bPageAsksName=false;
+#endif
 	CGameDialogBase::OnEndDialog();
 }
 
@@ -186,7 +207,7 @@ void CHighScoresDialog::OnDraw(IGenericRender *piRender)
 	}
 	else
 	{
-		if(!m_bFromMainMenu)
+		if(!m_bFromMainMenu && !m_bPageAsksName)
 		{
 			if(m_piHighScoresMusicSound==NULL)
 			{

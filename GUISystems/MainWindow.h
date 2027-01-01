@@ -98,8 +98,6 @@ class CMainWindow: virtual public CGameWindowBase,virtual public IGameInterfaceW
 	eInterfaceStage m_eStage;
 
 	CConfigFile m_GUIConfigFile;
-	CConfigFile m_HighScoresConfigFile;
-	CConfigFile m_PlayerProfileConfigFile;
 
 	IGameGUILabel        *m_piSTBackground;
 	IGameInterfaceWindow *m_piGameInterface;
@@ -138,6 +136,9 @@ class CMainWindow: virtual public CGameWindowBase,virtual public IGameInterfaceW
 	void ContinueGame();
 	void ShowHighScoresAfterGame(SGameState sGameState);
 	void ProcessBenchmark();
+	bool IsPlaying();
+	void LoadPlayerData();
+	void SavePlayerData();
 	
 public:
 	// Sobrecarga para cambiar el valor por defecto del sistema de referencia.
