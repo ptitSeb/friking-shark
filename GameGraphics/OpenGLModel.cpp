@@ -398,12 +398,11 @@ void COpenGLModel::UpdateBufferObjects()
 
 				// Generacion del buffer object
 				glGenBuffers(1,&pBuffer->nBufferObject);
-				int nError=glGetError();
 				if(pBuffer->nBufferObject)
 				{
 					glBindBuffer(GL_ARRAY_BUFFER,pBuffer->nBufferObject);
-					glBufferData(GL_ARRAY_BUFFER,pBuffer->nVertexes*nDataPerVertex*sizeof(GLfloat),NULL,GL_STATIC_DRAW);
-					GLfloat *pBufferObject = (GLfloat *)glMapBuffer(GL_ARRAY_BUFFER,GL_WRITE_ONLY);
+					std::vector<GLfloat> vBufferData(pBuffer->nVertexes*nDataPerVertex+1);
+					GLfloat *pBufferObject=&vBufferData[0];
 
 					unsigned int dwOffset=0;
 					if(pBuffer->pVertexArray)
@@ -435,18 +434,14 @@ void COpenGLModel::UpdateBufferObjects()
 							dwOffset+=pBuffer->nVertexes*2*sizeof(GLfloat);
 						}
 					}
-					glUnmapBuffer(GL_ARRAY_BUFFER);
+					glBufferData(GL_ARRAY_BUFFER,pBuffer->nVertexes*nDataPerVertex*sizeof(GLfloat),pBufferObject,GL_STATIC_DRAW);
 					glBindBuffer(GL_ARRAY_BUFFER, 0);
 				}
 				glGenBuffers(1,&pBuffer->nIndexesBufferObject);
-				nError=glGetError();
 				if(pBuffer->nIndexesBufferObject)
 				{
 					glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, pBuffer->nIndexesBufferObject);
-					glBufferData(GL_ELEMENT_ARRAY_BUFFER, pBuffer->nFaces*3*sizeof(GLuint),NULL,GL_STATIC_DRAW);
-					GLuint *pBufferObjectIndexes = (GLuint *)glMapBuffer(GL_ELEMENT_ARRAY_BUFFER,GL_WRITE_ONLY);
-					memcpy(pBufferObjectIndexes,pBuffer->pFaceVertexIndexes,sizeof(GLuint)*pBuffer->nFaces*3);
-					glUnmapBuffer(GL_ELEMENT_ARRAY_BUFFER);
+					glBufferData(GL_ELEMENT_ARRAY_BUFFER,pBuffer->nFaces*3*sizeof(GLuint),pBuffer->pFaceVertexIndexes,GL_STATIC_DRAW);
 					glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 				}
 			}

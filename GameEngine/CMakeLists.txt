@@ -8,6 +8,18 @@ SET (SRCS_GAMEENGINE
 	./GameEngine/StdAfx.cpp
 )
 
+if(EMSCRIPTEN)
+	# The page (web/page.js) starts the game once it has unpacked the data.
+	ADD_LINK_OPTIONS(
+		-sENVIRONMENT=web
+		-sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
+		-sINITIAL_MEMORY=134217728 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1048576
+		-sFORCE_FILESYSTEM=1
+		-sEXPORTED_RUNTIME_METHODS=FS,callMain,ccall,stringToNewUTF8,UTF8ToString
+		-sINVOKE_RUN=0
+	)
+endif()
+
 if(MACOS)
 ADD_EXECUTABLE ( GameEngine MACOSX_BUNDLE ${SRCS_GAMEENGINE} )
 else()
@@ -38,13 +50,9 @@ TARGET_LINK_LIBRARIES (
 	VectorLib
 	GameRunTimeLib
 	GameRunTime
-	IATestSystems
-	BSPDebugger
 	AirUnitTypes
 	AnimationSystems
 	BonusTypes
-	EntityEditor
-	FormationEditor
 	GroundUnitTypes
 	GameGraphics
 	GameGUI
@@ -52,9 +60,10 @@ TARGET_LINK_LIBRARIES (
 	GUISystems
 	ParticleSystems
 	PlayAreaElements
-	ScenarioEditor
 	SoundSystems
 	WeaponTypes
+	# They have classes with the same names as the game's, the first ones are used.
+	${TOOL_SYSTEMS}
 	-Wl,--no-whole-archive
 	${OPENAL_LIBRARY}
 	${OPENGL_LIBRARY}

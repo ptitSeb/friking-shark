@@ -65,6 +65,9 @@ class COpenGLViewport: virtual public CSystemObjectBase,virtual public IGenericV
 		bool 		 m_bDetectedDrag;
 
 		void SetupSDLWindowParameters();
+	#ifdef __EMSCRIPTEN__
+		bool CreateWebWindow(unsigned int w,unsigned int h);
+	#endif
 		void WaitForSDLEvent(int nEventType);
 		void ProcessSDLEvent(SDL_Event &event,bool *pbBreakLoop);
 	#else

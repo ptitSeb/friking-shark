@@ -15,7 +15,19 @@ option(GSALT "Set to ON for using libgsalt to reduce triangle count" ${GSALT})
 option(SDL "Set to ON for using SDL2 instead of X11" ${SDL})
 option(STATIC_BUILD "Set to ON for a Static build" ${STATIC_BUILD})
 
-if(NOT SDL)
+if(EMSCRIPTEN)
+	# The web version, see web/build.sh.
+	set(SDL ON)
+	set(STATIC_BUILD ON)
+	add_definitions(-DUSE_SDL2)
+	set(WEB_PORTS --use-port=sdl2 --use-port=vorbis --use-port=ogg)
+	add_compile_options(${WEB_PORTS})
+	add_link_options(${WEB_PORTS})
+	set(OPENAL_LIBRARY openal)
+	if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+		add_link_options(-sGL_ASSERTIONS=1 -sASSERTIONS=2)
+	endif()
+elseif(NOT SDL)
 	FIND_PACKAGE ( X11 REQUIRED )
 	FIND_LIBRARY (XRANDR_LIBARY Xrandr /usr/local/lib /usr/lib /sw/lib)
 	FIND_LIBRARY (XINERAMA_LIBRARY Xinerama /usr/local/lib /usr/lib /sw/lib)
@@ -28,6 +40,7 @@ else()
 	endif()
 	add_definitions(-DUSE_SDL2)
 endif()
+if(NOT EMSCRIPTEN)
 # libGL has the extensions, libOpenGL has not.
 set(OpenGL_GL_PREFERENCE LEGACY)
 FIND_PACKAGE ( OpenGL REQUIRED )
@@ -44,6 +57,7 @@ else()
  FIND_LIBRARY (VORBIS_LIBRARY vorbis /usr/local/lib /usr/lib /sw/lib)
 endif()
 FIND_LIBRARY (OGG_LIBRARY ogg /usr/local/lib /usr/lib /sw/lib)
+endif()
 
 # FIND_PACKAGE ( Vorbis REQUIRED )
 set(CMAKE_SHARED_LIBRARY_PREFIX )
@@ -86,12 +100,19 @@ INCLUDE_DIRECTORIES (
 
 # Sources
 
+if(NOT EMSCRIPTEN)
+	# Editors and test tools
+	set(TOOL_SYSTEMS IATestSystems BSPDebugger EntityEditor FormationEditor ScenarioEditor)
+	INCLUDE ( ./BSPDebugger/CMakeLists.txt )
+	INCLUDE ( ./EntityEditor/CMakeLists.txt )
+	INCLUDE ( ./FormationEditor/CMakeLists.txt )
+	INCLUDE ( ./IATestSystems/CMakeLists.txt )
+	INCLUDE ( ./ScenarioEditor/CMakeLists.txt )
+endif()
+
 INCLUDE ( ./AirUnitTypes/CMakeLists.txt )
 INCLUDE ( ./AnimationSystems/CMakeLists.txt )
-INCLUDE ( ./BSPDebugger/CMakeLists.txt )
 INCLUDE ( ./BonusTypes/CMakeLists.txt )
-INCLUDE ( ./EntityEditor/CMakeLists.txt )
-INCLUDE ( ./FormationEditor/CMakeLists.txt )
 INCLUDE ( ./GameEngine/CMakeLists.txt )
 INCLUDE ( ./GameGraphics/CMakeLists.txt )
 INCLUDE ( ./GameGUI/CMakeLists.txt )
@@ -99,10 +120,8 @@ INCLUDE ( ./GameManagers/CMakeLists.txt )
 INCLUDE ( ./GameRunTime/CMakeLists.txt )
 INCLUDE ( ./GroundUnitTypes/CMakeLists.txt )
 INCLUDE ( ./GUISystems/CMakeLists.txt )
-INCLUDE ( ./IATestSystems/CMakeLists.txt )
 INCLUDE ( ./ParticleSystems/CMakeLists.txt )
 INCLUDE ( ./PlayAreaElements/CMakeLists.txt )
-INCLUDE ( ./ScenarioEditor/CMakeLists.txt )
 INCLUDE ( ./SoundSystems/CMakeLists.txt )
 INCLUDE ( ./WeaponTypes/CMakeLists.txt )
 
@@ -127,6 +146,10 @@ ADD_SUBDIRECTORY (
 ADD_SUBDIRECTORY (
 ./GameEntityLib
 )
+
+if(EMSCRIPTEN)
+	return()
+endif()
 
 install(TARGETS GameEngine GameRunTime GameGraphics GameGUI AirUnitTypes AnimationSystems BonusTypes GameManagers GroundUnitTypes GUISystems ParticleSystems PlayAreaElements SoundSystems WeaponTypes EntityEditor FormationEditor ScenarioEditor DESTINATION share/frikingshark/Bin/Release)
 install(DIRECTORY Demo/Resources/Models/ DESTINATION share/frikingshark/Resources/Models/ FILES_MATCHING PATTERN "*.gbs")

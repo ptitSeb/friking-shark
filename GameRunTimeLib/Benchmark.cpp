@@ -87,8 +87,11 @@ bool BenchmarkIsKeyDown(unsigned int nKey)
 	int nTime=g_nPhaseFrame*FRAME_TIME;
 	switch(nKey)
 	{
-		case GK_LCONTROL: return (nTime%200)<100;
-		case GK_LMENU:    return (nTime%6000)>5900;
+		// The second ones are the web version's.
+		case GK_LCONTROL:
+		case ' ':         return (nTime%200)<100;
+		case GK_LMENU:
+		case 'B':         return (nTime%6000)>5900;
 		case GK_LEFT:     return (nTime%4000)<1000 || (nTime%4000)>=3000;
 		case GK_RIGHT:    return (nTime%4000)>=1000 && (nTime%4000)<3000;
 	}

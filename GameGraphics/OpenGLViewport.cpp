@@ -19,6 +19,10 @@
 #include "./stdafx.h"
 #include "OpenGLGraphics.h"
 #include "OpenGLViewport.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include <emscripten/html5.h>
+#endif
 
 #ifdef WIN32
   #define VIEWPORT_CLASSNAME "OpenGLViewport"
@@ -988,6 +992,31 @@ LRESULT COpenGLViewport::WindowProc(HWND  hWnd,UINT  uMsg, WPARAM  wParam,LPARAM
 }
 #endif
 
+#ifdef __EMSCRIPTEN__
+static SDL_Window *g_pWebWindow=NULL;
+
+bool COpenGLViewport::CreateWebWindow(unsigned int w,unsigned int h)
+{
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
+	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);
+	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,24);
+	m_pWindow=SDL_CreateWindow("Friking Shark",0,0,w,h,SDL_WINDOW_SHOWN|SDL_WINDOW_OPENGL);
+	if(!m_pWindow){RTTRACE("COpenGLViewport::CreateWebWindow -> Failed to create SDL Window: %s",SDL_GetError());return false;}
+	m_pContext=SDL_GL_CreateContext(m_pWindow);
+	if(!m_pContext){RTTRACE("COpenGLViewport::CreateWebWindow -> Failed to create OpenGL Context: %s",SDL_GetError());return false;}
+	g_pWebWindow=m_pWindow;
+	return true;
+}
+
+// The page calls this when its size has changed. The size is in real pixels.
+extern "C" EMSCRIPTEN_KEEPALIVE void WebSetCanvasSize(int w,int h)
+{
+	if(g_pWebWindow && !BenchmarkIsActive()){SDL_SetWindowSize(g_pWebWindow,w,h);}
+}
+#endif
+
 bool COpenGLViewport::CreateWindowed(unsigned int x, unsigned int y, unsigned int w, unsigned int h)
 {
 	bool bOk=false;
@@ -1017,6 +1046,8 @@ bool COpenGLViewport::CreateWindowed(unsigned int x, unsigned int y, unsigned in
 	}
 	bOk=(m_hRenderContext!=NULL);
 	if(!bOk){RTTRACE("COpenGLViewport::Create -> Failed to get OpenGL render context");}
+#elif defined(__EMSCRIPTEN__)
+	bOk=CreateWebWindow(w,h);
 #elif defined(USE_SDL2)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
@@ -1089,6 +1120,10 @@ bool COpenGLViewport::CreateFullScreen(unsigned int w,unsigned int h,unsigned in
 	}
 	bOk=(m_hRenderContext!=NULL);
 	if(!bOk){RTTRACE("COpenGLViewport::Create -> Failed to get OpenGL render context");}
+#elif defined(__EMSCRIPTEN__)
+	// The page decides about the size, see WebSetCanvasSize().
+	emscripten_get_canvas_element_size("#canvas",(int*)&w,(int*)&h);
+	bOk=CreateWebWindow(w,h);
 #elif defined(USE_SDL2)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
@@ -1130,6 +1165,11 @@ void COpenGLViewport::Destroy()
 #ifdef WIN32
 	if(m_hWnd){DestroyWindow(m_hWnd);m_hWnd=NULL;}
 	SetVideoMode(&m_OriginalVideoMode);
+#elif defined(__EMSCRIPTEN__)
+	// The picture stays. Besides, textures are deleted later than this.
+	g_pWebWindow=NULL;
+	m_pContext=NULL;
+	m_pWindow=NULL;
 #elif defined(USE_SDL2)
 	SDL_GL_DeleteContext(m_pContext);
 	SDL_DestroyWindow(m_pWindow);
@@ -1853,6 +1893,10 @@ void COpenGLViewport::ProcessSDLEvent(SDL_Event &event,bool *pbBreakLoop)
 			}
 		}
 	}
+	else if (event.type==SDL_WINDOWEVENT && event.window.event==SDL_WINDOWEVENT_SIZE_CHANGED)
+	{
+		OnSize(event.window.data1,event.window.data2);
+	}
 	else if (event.type==SDL_QUIT) 
 	{
 		m_bSDLExit=true;
@@ -2066,6 +2110,8 @@ bool COpenGLViewport::SetFullScreen(unsigned int w,unsigned int h,unsigned int b
 	SetWindowPos(m_hWnd,NULL,mode.fullscreenX,mode.fullscreenY,mode.fullscreenW,mode.fullscreenH,SWP_NOZORDER);
 	ShowWindow(m_hWnd,SW_MAXIMIZE);
 	return true;
+#elif defined(__EMSCRIPTEN__)
+	return true;
 #elif defined(USE_SDL2)
 	if(m_pWindow)
 		SDL_SetWindowFullscreen(m_pWindow, SDL_WINDOW_FULLSCREEN_DESKTOP);
@@ -2152,6 +2198,8 @@ bool COpenGLViewport::SetWindowed(unsigned int x,unsigned int y,unsigned int w,u
 	POINT p={0};
 	ClientToScreen(m_hWnd,&p);
 	SetWindowPos(m_hWnd,NULL,x-(p.x-wr.left),y-(p.y-wr.top),w+nonclientsize.cx,h+nonclientsize.cy,SWP_NOZORDER);
+	return true;
+#elif defined(__EMSCRIPTEN__)
 	return true;
 #elif defined(USE_SDL2)
 	if(m_pWindow)

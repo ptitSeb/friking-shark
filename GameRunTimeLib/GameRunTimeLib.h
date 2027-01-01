@@ -20,6 +20,7 @@
 
 #include "PlatformDependent.h"
 #include "Benchmark.h"
+#include "WebPage.h"
 
 #include <set>
 #include <list>

@@ -29,7 +29,8 @@ SOpenGLSystemFont::SOpenGLSystemFont()
 #ifdef WIN32
 	hFont=NULL;
 	memset(&sFontMetrics,0,sizeof(sFontMetrics));
-#elif USE_SDL2
+#elif defined(__EMSCRIPTEN__)
+#elif defined(USE_SDL2)
 	hFont=NULL;
 #else
 	pDisplay=NULL;
@@ -42,6 +43,7 @@ SOpenGLSystemFont::~SOpenGLSystemFont()
 #ifdef WIN32
 	if(nTexturesBaseIndex){glDeleteLists(nTexturesBaseIndex,255);nTexturesBaseIndex=0;}
 	if(hFont){DeleteObject(hFont);hFont=NULL;}
+#elif defined(__EMSCRIPTEN__)
 #elif defined(USE_SDL2)
 	if(hFont) {TTF_CloseFont(hFont); hFont=NULL;}
 #else
@@ -166,6 +168,18 @@ bool COpenGLFont::LoadTextureFont()
 bool COpenGLFont::Unserialize(ISystemPersistencyNode *piNode)
 {
 	bool bResult=CSystemObjectBase::Unserialize(piNode);
+#ifdef __EMSCRIPTEN__
+	// The system font, which only the performance information uses, becomes one of the game's fonts.
+	if(m_eFontType==eGenericFontType_System)
+	{
+		m_eFontType=eGenericFontType_Texture;
+		m_sTextureFontFileName="GUI/WhiteFont.png";
+		m_sTextureFontAlphaFileName="GUI/FontMask.png";
+		m_sTextureFontCharacterSet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:;,=_-+*/";
+		m_dTextureFontSpaceSize=16;
+		m_dTextureFontAlphaTolerance=0.08;
+	}
+#endif
 	if(m_eFontType==eGenericFontType_Texture)
 	{
 		bResult=LoadTextureFont();
@@ -206,6 +220,7 @@ void COpenGLFont::CalcTextSize(double dFontHeight,const char *pText,double *pdWi
 			*pdWidth=rect.right;
 			*pdHeight=rect.bottom;
 			SelectObject(hDC,hOlfFont);
+#elif defined(__EMSCRIPTEN__)
 #elif defined(USE_SDL2)
 			int w, h;
 			TTF_SizeText(pFont->hFont, pText, &w, &h);
@@ -221,6 +236,14 @@ void COpenGLFont::CalcTextSize(double dFontHeight,const char *pText,double *pdWi
 		}
 	}
 }
+#ifdef __EMSCRIPTEN__
+// All fonts are texture fonts here, this is never called.
+SOpenGLSystemFont *COpenGLFont::GetSystemFontForHeight(unsigned int){return NULL;}
+#define glRasterPos2d(...) ((void)0)
+#define glRasterPos3d(...) ((void)0)
+#define glCallList(...) ((void)0)
+#endif
+
 void COpenGLFont::RenderText(IGenericRender *piRender,double dFontHeight,double x,double y,const char *pText)
 {
 	if(m_eFontType==eGenericFontType_Texture)
@@ -356,6 +379,7 @@ void COpenGLFont::RenderTextEx(IGenericRender *piRender,double dFontHeight,doubl
 	//RTTRACE("COpenGLFonts::RenderTextEx -> P: %d x %d",(int)dPosX,(int)dPosY);
 }
 
+#ifndef __EMSCRIPTEN__
 SOpenGLSystemFont *COpenGLFont::GetSystemFontForHeight(unsigned int nHeight)
 {
 	std::map<unsigned int,SOpenGLSystemFont*>::iterator i=m_mSystemFontHeights.find(nHeight);
@@ -487,3 +511,4 @@ SOpenGLSystemFont *COpenGLFont::GetSystemFontForHeight(unsigned int nHeight)
 	}
 	return pFont;
 }
+#endif

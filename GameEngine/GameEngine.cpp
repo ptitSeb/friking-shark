@@ -127,6 +127,7 @@ static void ProcessFrame()
 	emscripten_cancel_main_loop();
 	EndGame();
 	if(BenchmarkIsActive()){BenchmarkPrintResults();}
+	WebPageGameEnded();
 }
 
 void CGameEngineApp::Run()
@@ -144,7 +145,9 @@ void CGameEngineApp::Run()
 
 void CGameEngineApp::InterpretCommandLine(std::string sExecutableFolder,std::vector<std::string> &vParams)
 {
-#ifdef AMIGAOS4
+#ifdef __EMSCRIPTEN__
+	g_sRootFolder="/Resources";
+#elif defined(AMIGAOS4)
 	g_sRootFolder = "PROGDIR:Resources";
 #else
 	g_sRootFolder=AppendPathSeparator(sExecutableFolder)+".." PATH_SEPARATOR ".." PATH_SEPARATOR "Resources";
@@ -227,11 +230,13 @@ int main(int argc, char *argv[])
 		printf("Error initializing SDL2, aborting!\n");
 		return -1;
 	}
+#ifndef __EMSCRIPTEN__
 	if(TTF_Init()==-1)
 	{
 		printf("Error initializing SDL2_ttf, aborting!\n");
 		return -1;
 	}
+#endif
 #endif
 	std::string sFolder=GetFileFolder(argv[0]);
 	std::vector<std::string> vParams;
@@ -241,13 +246,12 @@ int main(int argc, char *argv[])
 	}
 	theApp.InterpretCommandLine(sFolder,vParams);
 	theApp.Run();
-#ifdef __EMSCRIPTEN__
-	return 0;
-#endif
+#ifndef __EMSCRIPTEN__
 	if(BenchmarkIsActive()){BenchmarkPrintResults();}
 #ifdef USE_SDL2
 	TTF_Quit();
 	SDL_Quit();
+#endif
 #endif
 	return 0;
 }

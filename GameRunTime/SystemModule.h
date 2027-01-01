@@ -33,7 +33,7 @@ class CSystemModule:virtual public CSystemUnknownBase,
     bool        m_bRegistered;
 
     typedef bool (*tSystemModuleRegister)(ISystem *);
-    typedef bool (*tSystemModuleUnregister)(ISystem *);
+    typedef void (*tSystemModuleUnregister)(ISystem *);
 
     tSystemModuleRegister    m_pSystemModuleRegister;
     tSystemModuleUnregister  m_pSystemModuleUnregister;

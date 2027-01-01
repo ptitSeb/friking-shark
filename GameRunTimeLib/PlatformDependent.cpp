@@ -38,10 +38,11 @@
 #else
 #include <io.h>
 #endif
-#ifdef AMIGAOS4
+// Only a hint for glob(), FindFiles() checks the result.
 #ifndef GLOB_ONLYDIR
-#define GLOB_ONLYDIR (1 << 13)
+#define GLOB_ONLYDIR 0
 #endif
+#ifdef AMIGAOS4
 
 #include <stdio.h>
 #include <stdlib.h>

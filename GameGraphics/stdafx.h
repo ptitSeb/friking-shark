@@ -30,8 +30,12 @@
 #include "GameGraphics.h"
 #include "OpenGLGraphics.h"
 
+#ifdef __EMSCRIPTEN__
+#include "GLES/GLESShim.h"
+#else
 #define GL_GLEXT_PROTOTYPES
 #include "GLee.h"
+#endif
 #include "OpenGLMath.h"
 
 DECLARE_CUSTOM_WRAPPER1(CGenericTextureWrapper,IGenericTexture,m_piTexture)
