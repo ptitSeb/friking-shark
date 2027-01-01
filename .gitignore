@@ -26,3 +26,5 @@ CTestTestfile.cmake
 CPack*.cmake
 Demo/Bin
 *.gbs
+
+/build*/
