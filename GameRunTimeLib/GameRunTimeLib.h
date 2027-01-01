@@ -19,6 +19,7 @@
 #pragma once
 
 #include "PlatformDependent.h"
+#include "Benchmark.h"
 
 #include <set>
 #include <list>

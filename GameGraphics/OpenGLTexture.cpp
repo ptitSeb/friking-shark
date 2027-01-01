@@ -223,7 +223,8 @@ bool COpenGLTexture::LoadFromFile()
 			glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 			glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
 			glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-			gluBuild2DMipmaps(GL_TEXTURE_2D,dwColorType==GL_RGBA?4:3,m_dwWidth,m_dwHeight,dwColorType,GL_UNSIGNED_BYTE,m_pBuffer);
+			glTexImage2D(GL_TEXTURE_2D,0,dwColorType==GL_RGBA?GL_RGBA8:GL_RGB8,m_dwWidth,m_dwHeight,0,dwColorType,GL_UNSIGNED_BYTE,m_pBuffer);
+			glGenerateMipmapEXT(GL_TEXTURE_2D);
 		}
 		m_bRenderTarget=false;
 		

@@ -77,6 +77,7 @@ bool CMainWindow::InitWindow(IGameWindow *piParent,bool bPopup)
 			{
 				m_PlayerData.m_PlayerProfile.Create(m_piSystem,"CPlayerProfile","");
 			}
+			if(BenchmarkIsActive()){m_PlayerData.m_nMasterVolume=0;}
 			if(m_SoundManager.m_piSoundManager)
 			{
 				m_SoundManager.m_piSoundManager->SetMasterVolume(m_PlayerData.m_nMasterVolume);
@@ -96,6 +97,37 @@ bool CMainWindow::InitWindow(IGameWindow *piParent,bool bPopup)
 	return bResult;
 }
 
+// The demo is already running, next is the level, and then the game exits.
+void CMainWindow::ProcessBenchmark()
+{
+	static EBenchmarkPhase ePhase=eBenchmarkPhase_None;
+	if(ePhase==eBenchmarkPhase_None && m_eStage==eInterfaceStage_MainMenu)
+	{
+		BenchmarkSetPhase(ePhase=eBenchmarkPhase_Demo);
+	}
+	else if(ePhase==eBenchmarkPhase_Demo && m_eStage==eInterfaceStage_MainMenu && BenchmarkIsPhaseFinished())
+	{
+		m_PlayerData.m_CurrentGame=SGameState();
+		m_PlayerData.m_CurrentGame.nLivesLeft=3;
+		m_PlayerData.m_CurrentGame.nBombs=3;
+		m_PlayerData.m_CurrentGame.nLevel=BenchmarkGetConfig().nLevel;
+		m_PlayerData.m_CurrentGame.nCheckpoint=BenchmarkGetConfig().nCheckpoint;
+		m_PlayerData.m_CurrentGame.eDifficulty=eGameDifficulty_Normal;
+		m_PlayerData.m_CurrentGame.eMode=eGameMode_God;
+		m_piGameInterface->StopManuallyWithCourtain();
+		m_eStage=eInterfaceStage_WaitingForDemoEndCourtainLoading;
+		BenchmarkSetPhase(ePhase=eBenchmarkPhase_Loading);
+	}
+	else if(ePhase==eBenchmarkPhase_Loading && m_eStage==eInterfaceStage_Playing)
+	{
+		BenchmarkSetPhase(ePhase=eBenchmarkPhase_Level);
+	}
+	else if(ePhase==eBenchmarkPhase_Level && BenchmarkIsPhaseFinished())
+	{
+		m_piGUIManager->ExitGUILoop();
+	}
+}
+
 void CMainWindow::Destroy()
 {
 	if(m_SoundManager.m_piSoundManager)
@@ -111,14 +143,18 @@ void CMainWindow::Destroy()
 	}
 	m_PlayerData.Serialize(m_PlayerProfileConfigFile.AddNode("Default"));
 	
-	m_HighScoresConfigFile.Save("../Player/HighScores.cfg");
-	m_PlayerProfileConfigFile.Save("../Player/PlayerProfiles.cfg");
+	if(!BenchmarkIsActive())
+	{
+		m_HighScoresConfigFile.Save("../Player/HighScores.cfg");
+		m_PlayerProfileConfigFile.Save("../Player/PlayerProfiles.cfg");
+	}
 	m_SoundManager.Detach();
 	CGameWindowBase::Destroy();
 }
 
 void CMainWindow::OnDraw(IGenericRender *piRender)
 {
+	if(BenchmarkIsActive()){ProcessBenchmark();}
 	if(m_eStage==eInterfaceStage_None)
 	{
 		m_eStage=eInterfaceStage_Initializing;
@@ -134,7 +170,7 @@ void CMainWindow::OnDraw(IGenericRender *piRender)
 		}
 		m_eStage=eInterfaceStage_MainMenu;
 	}
-	else if(m_eStage==eInterfaceStage_MainMenu 
+	else if(m_eStage==eInterfaceStage_MainMenu && !BenchmarkIsActive()
 		&& !m_MainMenuDialog.m_piDialog->IsVisible()
 		&& !m_OptionsMenuDialog.m_piDialog->IsVisible()
 		&& !m_AudioOptionsDialog.m_piDialog->IsVisible()

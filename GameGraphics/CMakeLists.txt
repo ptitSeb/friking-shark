@@ -7,6 +7,7 @@ SET (SRCS_GAMEGRAPHICS
 	./GameGraphics/OpenGLFont.h
 	./GameGraphics/OpenGLGraphics.h
 	./GameGraphics/OpenGLLight.h
+	./GameGraphics/OpenGLMath.h
 	./GameGraphics/OpenGLModel.h
 	./GameGraphics/OpenGLRender.h
 	./GameGraphics/OpenGLShader.h

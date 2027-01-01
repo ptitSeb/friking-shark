@@ -1053,6 +1053,7 @@ bool COpenGLViewport::CreateWindowed(unsigned int x, unsigned int y, unsigned in
 
 bool COpenGLViewport::CreateFullScreen(unsigned int w,unsigned int h,unsigned int bpp,unsigned int rate)
 {
+	if(BenchmarkIsActive()){return CreateWindowed(0,0,BenchmarkGetConfig().nWidth,BenchmarkGetConfig().nHeight);}
 	bool bOk=false;
 #ifdef WIN32
 	WNDCLASSEX		wcex={0};
@@ -1211,8 +1212,25 @@ void COpenGLViewport::SetCallBack(IGenericViewportCallBack *pCallBack)
 	m_piCallBack=pCallBack;
 }
 
+// Writes the current frame to a PPM file.
+static void SaveBenchmarkShot(const std::string &sFileName,int nWidth,int nHeight)
+{
+	std::vector<unsigned char> vPixels(nWidth*nHeight*4);
+	glReadPixels(0,0,nWidth,nHeight,GL_RGBA,GL_UNSIGNED_BYTE,&vPixels[0]);
+	FILE *pFile=fopen(sFileName.c_str(),"wb");
+	if(!pFile){RTTRACE("SaveBenchmarkShot -> Failed to write %s",sFileName.c_str());return;}
+	fprintf(pFile,"P6\n%d %d\n255\n",nWidth,nHeight);
+	for(int y=nHeight-1;y>=0;y--)
+	{
+		for(int x=0;x<nWidth;x++){fwrite(&vPixels[(y*nWidth+x)*4],1,3,pFile);}
+	}
+	fclose(pFile);
+}
+
 void COpenGLViewport::Render()
 {
+	double dStartTime=BenchmarkIsActive()?BenchmarkGetPreciseTime():0;
+
 	glFrontFace(GL_CCW);
 	glEnable(GL_POINT_SMOOTH);
 	glDisable(GL_POLYGON_SMOOTH);
@@ -1230,6 +1248,23 @@ void COpenGLViewport::Render()
 	glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
 
 	if(m_piCallBack){m_piCallBack->OnRender();}
+
+	if(BenchmarkIsActive())
+	{
+		double dCPUTime=BenchmarkGetPreciseTime()-dStartTime;
+		// Wait for the graphics card, glFinish() alone doesn't do that in browsers.
+		unsigned char pPixel[4];
+		glFinish();
+		glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pPixel);
+		BenchmarkAddFrame(dCPUTime,BenchmarkGetPreciseTime()-dStartTime);
+		std::string sShotFileName=BenchmarkGetShotFileName();
+		if(sShotFileName!="")
+		{
+			unsigned int nWidth=0,nHeight=0;
+			GetSize(&nWidth,&nHeight);
+			SaveBenchmarkShot(sShotFileName,nWidth,nHeight);
+		}
+	}
 	
 	glFlush();
 	glFinish();
@@ -1260,6 +1295,7 @@ void COpenGLViewport::OnMove(unsigned x,unsigned y){if(m_piCallBack){m_piCallBac
 
 void COpenGLViewport::SetVSync(bool bVSync)
 {
+	if(BenchmarkIsActive()){bVSync=false;}
 	m_bVerticalSync=bVSync;
 
 #ifdef WIN32
@@ -1422,6 +1458,7 @@ void  COpenGLViewport::ReleaseMouseCapture(){}
 
 bool  COpenGLViewport::IsKeyDown(unsigned int nKey)
 {
+	if(BenchmarkIsActive()){return BenchmarkIsKeyDown(nKey);}
 #ifdef WIN32
 	if(m_hWnd!=GetActiveWindow())
 	{

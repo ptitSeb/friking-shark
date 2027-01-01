@@ -1,5 +1,6 @@
 SET (SRCS_GAMERUNTIMELIB
 
+	./Benchmark.h
 	./ConfigFile.h
 	./EventBase.h
 	./GameRunTimeLib.h
@@ -13,6 +14,7 @@ SET (SRCS_GAMERUNTIMELIB
 	./SystemObjectWrapper.h
 	./SystemUnknownBase.h
 
+	./Benchmark.cpp
 	./ConfigFile.cpp
 	./EventBase.cpp
 	./Persistency.cpp

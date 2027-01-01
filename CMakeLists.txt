@@ -1,12 +1,12 @@
 # $Revision$ $Date$ $Author$
 
+CMAKE_MINIMUM_REQUIRED(VERSION 3.10...4.0)
+
 PROJECT (frikingshark)
 
-CMAKE_MINIMUM_REQUIRED(VERSION 2.8.4)
-
-if(COMMAND cmake_policy)
-	cmake_policy(SET CMP0003 NEW)
-endif(COMMAND cmake_policy)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+	set(CMAKE_BUILD_TYPE Release CACHE STRING "Release, RelWithDebInfo, Debug or MinSizeRel" FORCE)
+endif()
 
 option(PANDORA "Set to ON if targeting an OpenPandora device" ${PANDORA})
 option(MACOS "Set to ON if targeting a MAC" ${MACOS})
@@ -28,9 +28,14 @@ else()
 	endif()
 	add_definitions(-DUSE_SDL2)
 endif()
+# libGL has the extensions, libOpenGL has not.
+set(OpenGL_GL_PREFERENCE LEGACY)
 FIND_PACKAGE ( OpenGL REQUIRED )
 FIND_PACKAGE ( OpenAL REQUIRED )
-FIND_LIBRARY (ALUT_LIBRARY alut /usr/local/lib /usr/lib /sw/lib)
+# The library with the basic functions only, GLU isn't used.
+if(OPENGL_gl_LIBRARY)
+	set(OPENGL_LIBRARY ${OPENGL_gl_LIBRARY})
+endif()
 if(PANDORA)
  FIND_LIBRARY (VORBISFILE_LIBRARY vorbisidec /usr/local/lib /usr/lib /sw/lib)
  FIND_LIBRARY (VORBIS_LIBRARY vorbisidec /usr/local/lib /usr/lib /sw/lib)
@@ -57,6 +62,9 @@ if(GSALT)
 endif()
 if(STATIC_BUILD)
     add_definitions(-DSTATIC_BUILD)
+else()
+    # The modules are shared libraries, and the static ones are linked into them.
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
 
 
@@ -103,22 +111,6 @@ INCLUDE ( ./WeaponTypes/CMakeLists.txt )
 #ELSE (NOT WINDOWS)
 #	ADD_DEFINITIONS(-D_SCL_SECURE_NO_WARNINGS )
 #ENDIF (NOT WINDOWS)
-
-# -fPIC
-IF(UNIX AND NOT WIN32)
-  ADD_DEFINITIONS(-O3 -g)
-  FIND_PROGRAM(CMAKE_UNAME uname /bin /usr/bin /usr/local/bin )
-  IF(CMAKE_UNAME)
-    EXEC_PROGRAM(uname ARGS -m OUTPUT_VARIABLE CMAKE_SYSTEM_PROCESSOR)
-    SET(CMAKE_SYSTEM_PROCESSOR ${CMAKE_SYSTEM_PROCESSOR} CACHE INTERNAL
-"processor type (i386 and x86_64)")
-    IF(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
-      ADD_DEFINITIONS(-fPIC)
-    ELSEIF(CMAKE_SYSTEM_PROCESSOR MATCHES "armv7l")
-     ADD_DEFINITIONS(-fPIC)
-    ENDIF(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
-  ENDIF(CMAKE_UNAME)
-ENDIF(UNIX AND NOT WIN32)
 
 
 # Main build details.

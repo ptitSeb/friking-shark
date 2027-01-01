@@ -165,7 +165,9 @@ void COpenGLRender::UpdateProjectionMatrix()
 	if(m_bPerspectiveProjection)
 	{
 		double dAspectRatio=dViewportW/dViewportH;
-		gluPerspective(m_dPerspectiveViewAngle,dAspectRatio,m_dPerspectiveNearPlane,m_dPerspectiveFarPlane);
+		double pMatrix[16];
+		GetPerspectiveGLMatrix(m_dPerspectiveViewAngle,dAspectRatio,m_dPerspectiveNearPlane,m_dPerspectiveFarPlane,pMatrix);
+		glMultMatrixd(pMatrix);
 	}
 	else
 	{
@@ -2722,8 +2724,11 @@ void COpenGLRender::StartSelection(SGameRect rWindowRect,IGenericCamera *piCamer
 	glLoadIdentity();
 	glGetIntegerv(GL_VIEWPORT,viewport);
 	glViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
-	gluPickMatrix(rWindowRect.x+dx,rWindowRect.y+dy,dPrecision,dPrecision,viewport);
-	gluPerspective(piCamera->GetViewAngle(),rWindowRect.w/rWindowRect.h,1,dFarPlane);
+	double pMatrix[16];
+	GetPickGLMatrix(rWindowRect.x+dx,rWindowRect.y+dy,dPrecision,dPrecision,viewport,pMatrix);
+	glMultMatrixd(pMatrix);
+	GetPerspectiveGLMatrix(piCamera->GetViewAngle(),rWindowRect.w/rWindowRect.h,1,dFarPlane,pMatrix);
+	glMultMatrixd(pMatrix);
 
 	glMatrixMode(GL_MODELVIEW);
 	glPushMatrix();

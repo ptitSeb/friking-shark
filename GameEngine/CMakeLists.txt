@@ -8,12 +8,6 @@ SET (SRCS_GAMEENGINE
 	./GameEngine/StdAfx.cpp
 )
 
-if(NOT AMIGAOS4)
-	link_libraries (
-		${INCLUDED_LIBRARIES} rt
-	)
-endif()
-
 if(MACOS)
 ADD_EXECUTABLE ( GameEngine MACOSX_BUNDLE ${SRCS_GAMEENGINE} )
 else()
@@ -62,11 +56,9 @@ TARGET_LINK_LIBRARIES (
 	SoundSystems
 	WeaponTypes
 	-Wl,--no-whole-archive
-	${PNG_LIBRARY}
 	${OPENAL_LIBRARY}
 	${OPENGL_LIBRARY}
 	${LIBS_GAMEGRAPHICS}
-	${ALUT_LIBRARY}
 	${VORBISFILE_LIBRARY}
 	${VORBIS_LIBRARY}
 	${OGG_LIBRARY}
@@ -84,7 +76,6 @@ TARGET_LINK_LIBRARIES (
 	VectorLib
 	GameRunTime
 	GameRunTimeLib
-	${PNG_LIBRARY}
 	${OPENAL_LIBRARY}
 	${OPENGL_LIBRARY}
 	${LIBS_GAMEENGINE}

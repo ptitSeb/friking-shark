@@ -25,11 +25,13 @@
 #include <stdarg.h>
 #include <deque>
 #include "PlatformDependent.h"
+#include "Benchmark.h"
 
 #include <sys/stat.h>
 
 #ifndef WIN32
 #include <sys/time.h>
+#include <time.h>
 #include <libgen.h>
 #include <glob.h>
 #include <unistd.h>
@@ -374,6 +376,7 @@ void RTTRACE(const char *format, ...)
 
 unsigned int GetTimeStamp()
 {
+	if(BenchmarkIsActive()){return BenchmarkGetVirtualTime();}
 	#if !defined(AMIGAOS4)
 	//Pandora, use clock_gettime instead og gettimeofday (gettimeofday tend to not work in some multithread with codeblocks env.)
 	struct timespec ts;

@@ -124,6 +124,7 @@ class CMainWindow: virtual public CGameWindowBase,virtual public IGameInterfaceW
 	SPlayerData m_PlayerData;
 	
 	void Destroy();
+	void ProcessBenchmark();
 	
 public:
 	// Sobrecarga para cambiar el valor por defecto del sistema de referencia.

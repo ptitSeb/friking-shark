@@ -336,7 +336,7 @@ unsigned int CPlayAreaManager::GetEntityLayers()
 
 struct SEntityGenerationPositionKey
 {
-	bool operator ()(const CVector &k1,const CVector &k2)
+	bool operator ()(const CVector &k1,const CVector &k2) const
 	{
 		if(k1.c[0]<k2.c[0]){return true;};
 		if(k1.c[0]>k2.c[0]){return false;};

@@ -130,6 +130,8 @@ void CGameEngineApp::InterpretCommandLine(std::string sExecutableFolder,std::vec
 #endif
 	g_sExecutableFolder=sExecutableFolder;
 	
+	if(BenchmarkInterpretCommandLine(vParams) && vParams.size()==1){return;}
+
 	// Si se ejecuta con un solo parametro y sin opciones presuponemos que es la forma abreviada
 	// es decir GameEngine <Modulo>, por ejemplo GameEngine ScenarioEditor
 	if(vParams.size()==1 && vParams[0].at(0)!='-')
@@ -213,6 +215,7 @@ int main(int argc, char *argv[])
 	}
 	theApp.InterpretCommandLine(sFolder,vParams);
 	theApp.Run();
+	if(BenchmarkIsActive()){BenchmarkPrintResults();}
 #ifdef USE_SDL2
 	TTF_Quit();
 	SDL_Quit();

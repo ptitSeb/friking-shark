@@ -32,7 +32,7 @@
 
 #define GL_GLEXT_PROTOTYPES
 #include "GLee.h"
-#include <GL/glu.h>
+#include "OpenGLMath.h"
 
 DECLARE_CUSTOM_WRAPPER1(CGenericTextureWrapper,IGenericTexture,m_piTexture)
 DECLARE_CUSTOM_WRAPPER1(CGenericLightWrapper,IGenericLight,m_piLight)
