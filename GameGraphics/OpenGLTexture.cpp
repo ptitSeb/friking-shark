@@ -67,6 +67,12 @@ bool LoadImageHelper(std::string sFile,unsigned int dwColorType,unsigned *pOpenG
 	return true;
 }
 
+// The graphics card has its own copy of the pixels, and only fonts and terrain colour maps are read
+// afterwards, mostly right after loading. So only the last texture loaded keeps its copy in memory.
+// The others read the file again if somebody asks for their pixels.
+
+static COpenGLTexture *g_pLastLoadedTexture=NULL;
+
 COpenGLTexture::COpenGLTexture(void)
 {
 	m_bDepth=false;
@@ -126,6 +132,7 @@ void COpenGLTexture::Clear()
 
 COpenGLTexture::~COpenGLTexture(void)
 {
+	if(g_pLastLoadedTexture==this){g_pLastLoadedTexture=NULL;}
 	Clear();
 }
 
@@ -135,10 +142,10 @@ std::string COpenGLTexture::GetAlphaFileName(){return m_sAlphaFileName;}
 void		COpenGLTexture::GetSize(unsigned *pdwWidth,unsigned *pdwHeight){*pdwWidth=m_dwWidth;*pdwHeight=m_dwHeight;}
 bool		COpenGLTexture::HasColorKey(){return m_bColorKey;}
 CVector		COpenGLTexture::GetColorKey(){return m_vColorKey;}
-bool COpenGLTexture::LoadFromFile()
+// Reads the picture, its alpha channel included, into m_pBuffer.
+
+bool COpenGLTexture::LoadPixels()
 {
-	int nStartTime=GetTimeStamp();
-  
 	bool bResult=true;
 	unsigned int	 dwColorType=HasAlphaChannel()?GL_RGBA:GL_RGB;
 
@@ -210,7 +217,24 @@ bool COpenGLTexture::LoadFromFile()
 	{
 		bResult=false;
 	}
-	
+	return bResult;
+}
+
+void COpenGLTexture::FreePixels()
+{
+	if(m_pBuffer){free(m_pBuffer);m_pBuffer=NULL;}
+}
+
+bool COpenGLTexture::LoadFromFile()
+{
+	int nStartTime=GetTimeStamp();
+	unsigned int dwColorType=HasAlphaChannel()?GL_RGBA:GL_RGB;
+
+	if(g_pLastLoadedTexture){g_pLastLoadedTexture->FreePixels();}
+	g_pLastLoadedTexture=this;
+
+	bool bResult=LoadPixels();
+
 	if(bResult)
 	{
 		glGenTextures(1,&m_nTextureIndex);
@@ -247,7 +271,8 @@ bool COpenGLTexture::Unserialize(ISystemPersistencyNode *piNode)
 bool COpenGLTexture::HasAlphaChannel(){return (m_bColorKey || m_sAlphaFileName!="" || m_fOpacity<=1.0 || m_bRenderTarget);}
 
 unsigned long COpenGLTexture::GetByteBufferLength(){return HasAlphaChannel()?m_dwHeight*m_dwWidth*4:m_dwHeight*m_dwWidth*3;}
-void		  *COpenGLTexture::GetByteBuffer(){return m_pBuffer;}
+void		  *COpenGLTexture::GetByteBuffer(){return HasPixels()?m_pBuffer:NULL;}
+bool		  COpenGLTexture::HasPixels(){return m_pBuffer || (m_sFileName!="" && !m_bRenderTarget && LoadPixels());}
 
 bool COpenGLTexture::Load(std::string sFileName,CVector *pColorKey,std::string *pAlphaFile,float fOpacity)
 {
@@ -273,7 +298,7 @@ bool COpenGLTexture::Load(std::string sFileName,CVector *pColorKey,std::string *
 CVector COpenGLTexture::GetPixelColor( unsigned long x, unsigned long y )
 {
 	CVector vResult;
-	if(x<m_dwWidth && y<m_dwHeight)
+	if(x<m_dwWidth && y<m_dwHeight && HasPixels())
 	{
 		unsigned long nPixel=x+(y*m_dwWidth);
 		unsigned long nPixelSize=(HasAlphaChannel()?4:3);
@@ -286,7 +311,7 @@ CVector COpenGLTexture::GetPixelColor( unsigned long x, unsigned long y )
 double COpenGLTexture::GetPixelAlpha( unsigned long x, unsigned long y )
 {
 	if(!HasAlphaChannel()){return m_fOpacity;}
-	if(x<m_dwWidth && y<m_dwHeight)
+	if(x<m_dwWidth && y<m_dwHeight && HasPixels())
 	{
 		unsigned long nPixel=x+(y*m_dwWidth);
 		unsigned long nPixelSize=4;

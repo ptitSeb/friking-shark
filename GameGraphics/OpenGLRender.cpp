@@ -23,6 +23,7 @@
 COpenGLRender::COpenGLRender(void)
 {
 	m_pCurrentShader=NULL;
+	m_fCurrentTime=0;
 	m_bRestoreTextureMatrix=false;
 	m_bHardwareSupportRead=false;
 	#ifdef PANDORA
@@ -193,10 +194,6 @@ void COpenGLRender::SetCamera(const CVector &vPosition,double dYaw, double dPitc
 		glGetIntegerv(GL_MAX_LIGHTS,&m_sHardwareSupport.nMaxLights);
 		glGetIntegerv(GL_MAX_TEXTURE_UNITS,&m_sHardwareSupport.nMaxTextureUnits);
 
-		if(m_sHardwareSupport.bShaders)
-		{
-			ReloadShaders();
-		}
 		m_sRenderOptions.bEnableShadows&=(m_nShadowTextureLevel<m_sHardwareSupport.nMaxTextureUnits);
 		m_sRenderOptions.bEnableSkyShadow&=(m_nSkyShadowTextureLevel<m_sHardwareSupport.nMaxTextureUnits);
 		m_sRenderOptions.bEnableNormalMaps&=(m_nNormalMapTextureLevel<m_sHardwareSupport.nMaxTextureUnits);
@@ -487,7 +484,7 @@ void COpenGLRender::RenderLineStrip(unsigned int nLines,const CVector *pPoints,c
 			SLineBuffer *pBuffer=nBuffers?pStage->vBuffers[nBuffers-1]:NULL;
 			if(pBuffer==NULL || pBuffer->nUsedElements>=LINE_BUFFER_SIZE)
 			{
-				pBuffer=new SLineBuffer;
+				pBuffer=m_LineBuffers.Get();
 				pStage->vBuffers.push_back(pBuffer);
 			}
 			float *pVertexBuffer=pBuffer->pVertexBuffer+(pBuffer->nUsedElements*2*3);
@@ -557,7 +554,7 @@ void COpenGLRender::RenderLines(unsigned int nLines,const CVector *pPoints,const
 			SLineBuffer *pBuffer=nBuffers?pStage->vBuffers[nBuffers-1]:NULL;
 			if(pBuffer==NULL || pBuffer->nUsedElements>=LINE_BUFFER_SIZE)
 			{
-				pBuffer=new SLineBuffer;
+				pBuffer=m_LineBuffers.Get();
 				pStage->vBuffers.push_back(pBuffer);
 			}
 			float *pVertexBuffer=pBuffer->pVertexBuffer+(pBuffer->nUsedElements*2*3);
@@ -624,7 +621,7 @@ void COpenGLRender::RenderLine(const CVector &v1,const CVector &v2,const CVector
 		SLineBuffer *pBuffer=nBuffers?pStage->vBuffers[nBuffers-1]:NULL;
 		if(pBuffer==NULL || pBuffer->nUsedElements>=LINE_BUFFER_SIZE)
 		{
-			pBuffer=new SLineBuffer;
+			pBuffer=m_LineBuffers.Get();
 			pStage->vBuffers.push_back(pBuffer);
 		}
 		float *pVertexBuffer=pBuffer->pVertexBuffer+(pBuffer->nUsedElements*2*3);
@@ -917,27 +914,18 @@ void COpenGLRender::ActivateWater()
 
 void COpenGLRender::SetWaterMappingSize(double dMaxU,double dMaxV)
 {
+	m_vWaterMappingSize=CVector(dMaxU,dMaxV,0);
 	std::map<SShaderKey,CGenericShaderWrapper>::iterator iShader;
-	for(iShader=m_mShaders.begin();iShader!=m_mShaders.end();iShader++)
-	{
-		if(iShader->first.bWater)
-		{
-			iShader->second.m_piShader->AddUniform("WaterMappingSize",dMaxU,dMaxV);
-		}
-	}
+	for(iShader=m_mShaders.begin();iShader!=m_mShaders.end();iShader++){SetCommonUniforms(iShader->first,iShader->second.m_piShader);}
 }
 
 void COpenGLRender::SetWaterMappingOffset(double dMaxU,double dMaxV)
 {
+	m_vWaterMappingOffset=CVector(dMaxU,dMaxV,0);
 	std::map<SShaderKey,CGenericShaderWrapper>::iterator iShader;
-	for(iShader=m_mShaders.begin();iShader!=m_mShaders.end();iShader++)
-	{
-		if(iShader->first.bWater)
-		{
-			iShader->second.m_piShader->AddUniform("WaterMappingOffset",dMaxU,dMaxV);
-		}
-	}
+	for(iShader=m_mShaders.begin();iShader!=m_mShaders.end();iShader++){SetCommonUniforms(iShader->first,iShader->second.m_piShader);}
 }
+
 void COpenGLRender::DeactivateWater()
 {
 	SRenderState *pState=m_bStagedRendering?&m_sStagedRenderingState:&m_sRenderState;
@@ -1293,7 +1281,7 @@ void COpenGLRender::RenderPoint( const CVector &vPosition,double dSize,const CVe
 		SPointBuffer *pBuffer=nBuffers?pStage->vBuffers[nBuffers-1]:NULL;
 		if(pBuffer==NULL || pBuffer->nUsedElements>=POINT_BUFFER_SIZE)
 		{
-			pBuffer=new SPointBuffer;
+			pBuffer=m_PointBuffers.Get();
 			pStage->vBuffers.push_back(pBuffer);
 		}
 		float *pVertexBuffer=pBuffer->pVertexBuffer+(pBuffer->nUsedElements*3);
@@ -1651,7 +1639,7 @@ void COpenGLRender::RenderParticle(IGenericTexture *piTexture,const CVector &vOr
 		STextureParticleBuffer *pBuffer=nBuffers?pStage->vBuffers[nBuffers-1]:NULL;
 		if(pBuffer==NULL || pBuffer->nUsedElements>=TEXTURE_PARTICLE_BUFFER_SIZE)
 		{
-			pBuffer=new STextureParticleBuffer;
+			pBuffer=m_ParticleBuffers.Get();
 			pStage->vBuffers.push_back(pBuffer);
 		}
 		float *pVertexBuffer=pBuffer->pVertexBuffer+(pBuffer->nUsedElements*4*3);
@@ -1803,23 +1791,10 @@ void COpenGLRender::EndStagedRendering()
 	CMatrix invertedCameraMatrix=cameraModelViewMatrix;
 	invertedCameraMatrix.Inverse();
 
-	float fCurrentTime=((double)(GetTimeStamp()-m_nFirstTimeStamp))*0.001;
+	m_InvertedCameraMatrix=invertedCameraMatrix;
+	m_fCurrentTime=((double)(GetTimeStamp()-m_nFirstTimeStamp))*0.001;
 	std::map<SShaderKey,CGenericShaderWrapper>::iterator iShader;
-	for(iShader=m_mShaders.begin();iShader!=m_mShaders.end();iShader++)
-	{
-		if(iShader->first.bHeightFog || iShader->first.bSkyShadow)
-		{
-			iShader->second.m_piShader->AddUniform("CameraModelViewInverse",(double*)invertedCameraMatrix.e);
-		}
-		if(iShader->first.bSkyShadow)
-		{
-			iShader->second.m_piShader->AddUniform("SkyData",CVector(fCurrentTime*m_dSKyShadowSpeed,m_dSKyShadowXResolution,m_dSKyShadowZResolution),m_dSKyShadowOpacity);
-		}
-		if(iShader->first.bWater)
-		{
-			iShader->second.m_piShader->AddUniform("CurrentRealTime",fCurrentTime);
-		}
-	}
+	for(iShader=m_mShaders.begin();iShader!=m_mShaders.end();iShader++){SetCommonUniforms(iShader->first,iShader->second.m_piShader);}
 
 	double dPreviousNear=m_dPerspectiveNearPlane;
 	double dPreviousFar=m_dPerspectiveFarPlane;
@@ -2131,8 +2106,7 @@ void COpenGLRender::EndStagedRendering()
 
 		for(unsigned int x=0;x<pStage->vBuffers.size();x++)
 		{
-			STextureParticleBuffer *pBuffer=pStage->vBuffers[x];
-			delete pBuffer;
+			m_ParticleBuffers.Return(pStage->vBuffers[x]);
 		}
 		REL(piTexture);
 	}
@@ -2142,8 +2116,7 @@ void COpenGLRender::EndStagedRendering()
 		SLineStage *pStage=&iLineStage->second;
 		for(unsigned int x=0;x<pStage->vBuffers.size();x++)
 		{
-			SLineBuffer *pBuffer=pStage->vBuffers[x];
-			delete pBuffer;
+			m_LineBuffers.Return(pStage->vBuffers[x]);
 		}
 	}
 	std::map<SPointStageKey,SPointStage>::iterator iPointStage;
@@ -2152,8 +2125,7 @@ void COpenGLRender::EndStagedRendering()
 		SPointStage *pStage=&iPointStage->second;
 		for(unsigned int x=0;x<pStage->vBuffers.size();x++)
 		{
-			SPointBuffer *pBuffer=pStage->vBuffers[x];
-			delete pBuffer;
+			m_PointBuffers.Return(pStage->vBuffers[x]);
 		}
 	}
 	if(m_bRenderingWithShader && m_piSkyShadow && m_sRenderOptions.bEnableSkyShadow){m_piSkyShadow->UnprepareTexture(this,m_nSkyShadowTextureLevel);}
@@ -2247,8 +2219,7 @@ void COpenGLRender::SetRenderState( const SRenderState &sNewState,bool bForce)
 	{
 		bool bTempSkyShadow=m_piSkyShadow && m_piSkyShadow && m_sRenderOptions.bEnableSkyShadow && sNewState.bActiveSkyShadow && sNewState.bActiveShadowReception;
 		SShaderKey key(sNewState.eShadingModel,sNewState.bActiveHeightFog,m_sRenderOptions.bEnableShadows && m_bRenderingShadowReception,sNewState.bActiveTextures && m_sRenderOptions.bEnableTextures?m_mTextureLevels.size():0,m_sRenderOptions.bEnableLighting && sNewState.bActiveLighting,sNewState.bActiveWater,m_sRenderOptions.bEnableNormalMaps && m_piNormalMap,bTempSkyShadow);
-		std::map<SShaderKey,CGenericShaderWrapper>::iterator iShader=m_mShaders.find(key);
-		CGenericShaderWrapper *pNewShader=(iShader==m_mShaders.end())?NULL:&iShader->second;
+		CGenericShaderWrapper *pNewShader=GetShader(key);
 		if(m_pCurrentShader!=pNewShader)
 		{
 			if(m_sRenderOptions.bEnableStagedRenderingStats){m_sStagedStats.nShaderChanges++;}
@@ -2644,6 +2615,40 @@ void COpenGLRender::ProcessCameraVertex( const CVector &vVertex )
 
 bool COpenGLRender::IsRenderingWithShader(){return m_bRenderingWithShader;}
 
+// What all shaders with these features need, except for what is set by SetRenderState().
+void COpenGLRender::SetCommonUniforms(const SShaderKey &key,IGenericShader *piShader)
+{
+	if(key.bHeightFog || key.bSkyShadow)
+	{
+		piShader->AddUniform("CameraModelViewInverse",(double*)m_InvertedCameraMatrix.e);
+	}
+	if(key.bSkyShadow)
+	{
+		piShader->AddUniform("SkyData",CVector(m_fCurrentTime*m_dSKyShadowSpeed,m_dSKyShadowXResolution,m_dSKyShadowZResolution),m_dSKyShadowOpacity);
+	}
+	if(key.bWater)
+	{
+		piShader->AddUniform("CurrentRealTime",m_fCurrentTime);
+		piShader->AddUniform("WaterMappingSize",m_vWaterMappingSize.c[0],m_vWaterMappingSize.c[1]);
+		piShader->AddUniform("WaterMappingOffset",m_vWaterMappingOffset.c[0],m_vWaterMappingOffset.c[1]);
+	}
+}
+
+// There are more than a thousand possible shaders, so they are only made when they are needed for the first time.
+CGenericShaderWrapper *COpenGLRender::GetShader(const SShaderKey &key)
+{
+	std::map<SShaderKey,CGenericShaderWrapper>::iterator iShader=m_mShaders.find(key);
+	if(iShader==m_mShaders.end())
+	{
+		if(key.nTextureUnits>m_sHardwareSupport.nMaxTextureUnits){return NULL;}
+		AddShader(key);
+		iShader=m_mShaders.find(key);
+		if(iShader==m_mShaders.end()){return NULL;}
+		SetCommonUniforms(key,iShader->second.m_piShader);
+	}
+	return &iShader->second;
+}
+
 void COpenGLRender::AddShader( const SShaderKey &key )
 {
 	char sTemp[128];
@@ -2790,30 +2795,5 @@ void COpenGLRender::ReloadShaders()
 		iShader->second.Destroy();
 	}
 	m_mShaders.clear();
-	
-	if(m_sHardwareSupport.bShaders)
-	{
-		for(unsigned int eShading=eShadingModel_Gouraud;eShading<=eShadingModel_Phong;eShading++)
-		{
-			for(int bHeightFog=0;bHeightFog<=1;bHeightFog++)
-			{
-				for(int bShadows=0;bShadows<=1;bShadows++)
-				{
-					for(int bSkyShadow=0;bSkyShadow<=1;bSkyShadow++)
-					{
-						for(int bNormalMap=0;bNormalMap<=1;bNormalMap++)
-						{
-							for(int nTextures=0;nTextures<=m_sHardwareSupport.nMaxTextureUnits;nTextures++)
-							{
-								AddShader(SShaderKey((EShadingModel)eShading,bHeightFog!=0,bShadows!=0,nTextures,true,true,bNormalMap!=0,bSkyShadow!=0));
-								AddShader(SShaderKey((EShadingModel)eShading,bHeightFog!=0,bShadows!=0,nTextures,true,false,bNormalMap!=0,bSkyShadow!=0));
-								AddShader(SShaderKey((EShadingModel)eShading,bHeightFog!=0,bShadows!=0,nTextures,false,true,bNormalMap!=0,bSkyShadow!=0));
-								AddShader(SShaderKey((EShadingModel)eShading,bHeightFog!=0,bShadows!=0,nTextures,false,false,bNormalMap!=0,bSkyShadow!=0));
-							}
-						}
-					}
-				}
-			}
-		}
-	}
+	m_pCurrentShader=NULL;
 }

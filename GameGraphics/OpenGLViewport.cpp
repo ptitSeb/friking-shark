@@ -1308,7 +1308,6 @@ void COpenGLViewport::Render()
 	}
 	
 	glFlush();
-	glFinish();
 	
 #ifdef WIN32
 	SwapBuffers(m_hDC);

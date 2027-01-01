@@ -159,6 +159,23 @@ struct SHardwareSupport
 	SHardwareSupport(){bShaders=false;nMaxLights=8;nMaxTextureUnits=2;}
 };
 
+// The buffers of one frame are used again in the next one.
+template<class T> class TBufferPool
+{
+	std::vector<T*> m_vFree;
+public:
+	T *Get()
+	{
+		if(m_vFree.empty()){return new T;}
+		T *pBuffer=m_vFree.back();
+		m_vFree.pop_back();
+		pBuffer->nUsedElements=0;
+		return pBuffer;
+	}
+	void Return(T *pBuffer){m_vFree.push_back(pBuffer);}
+	~TBufferPool(){for(unsigned int x=0;x<m_vFree.size();x++){delete m_vFree[x];}}
+};
+
 struct STextureParticleBuffer
 {
 	int nUsedElements;
@@ -431,6 +448,16 @@ class COpenGLRender: virtual public CSystemObjectBase,virtual public IGenericRen
 	std::stack<SRenderState> m_sRenderStateStack;
 	std::stack<SRenderOptions> m_sRenderOptionsStack;
 	std::map<SShaderKey,CGenericShaderWrapper> m_mShaders;
+	
+	// Values for the shaders, see SetCommonUniforms()
+	CMatrix m_InvertedCameraMatrix;
+	float   m_fCurrentTime;
+	CVector m_vWaterMappingSize;
+	CVector m_vWaterMappingOffset;
+	
+	TBufferPool<STextureParticleBuffer> m_ParticleBuffers;
+	TBufferPool<SLineBuffer>            m_LineBuffers;
+	TBufferPool<SPointBuffer>           m_PointBuffers;
 
 	CVector m_vAmbientColor;
 
@@ -460,6 +487,8 @@ class COpenGLRender: virtual public CSystemObjectBase,virtual public IGenericRen
 	void RenderModelStages(bool bRenderingShadow,bool bShadowReceptionState);
 
 	void AddShader(const SShaderKey &key);
+	CGenericShaderWrapper *GetShader(const SShaderKey &key);
+	void SetCommonUniforms(const SShaderKey &key,IGenericShader *piShader);
 
 public:
 
