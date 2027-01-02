@@ -36,6 +36,7 @@ class CGameGUIManager :	virtual public CSystemObjectBase,virtual public IGameGUI
 	CViewportWrapper m_Viewport;
 
 	std::vector<IGameWindow*> m_vPopups;
+	std::vector<std::function<void()> >	m_vNextFrameFunctions;
 
 	void RenderWindow(IGenericRender *piRender,IGameWindow *piWindow,SGameRect rParentClipRect);
 	void ProcessMouseActivation(IGameWindow *piWindow);
@@ -81,6 +82,8 @@ public:
 
 	void EnterGUILoop(); 
 	void ExitGUILoop(); 
+	bool ProcessFrame();
+	void RunOnNextFrame(std::function<void()> fFunction);
 
 	void		GetWindowSize(SGameSize *pSize);
 	void		GetMousePosition(IGameWindow *piWindow,SGamePos *pPos);

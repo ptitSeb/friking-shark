@@ -23,5 +23,4 @@
 #pragma comment (lib, "GameRuntime.lib")
 #pragma comment (lib, "GameRuntimeLib.lib")
 #pragma comment (lib, "opengl32.lib")
-#pragma comment (lib, "glu32.lib")
 #endif

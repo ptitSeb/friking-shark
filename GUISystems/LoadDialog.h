@@ -48,7 +48,7 @@ public:
 	
 	void OnKeyDown(int nKey,bool *pbProcessed);
 	
-	bool LoadGame(IGameWindow *piParent,std::vector<SGameState> *pvSavedGames,SGameState *pSelected);
+	void LoadGame(IGameWindow *piParent,std::vector<SGameState> *pvSavedGames,SGameState *pSelected,std::function<void(bool)> fOnDone);
 	
 	// IGameButtonEvents
 	void OnButtonClicked(IGameGUIButton *piControl);

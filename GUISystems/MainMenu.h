@@ -51,7 +51,7 @@ public:
 	
 	// IMainMenu
 	
-	eMainMenuAction Show(IGameWindow *piParent,bool bAllowContinue, bool bAllowLoad);
+	void Show(IGameWindow *piParent,bool bAllowContinue, bool bAllowLoad,std::function<void(eMainMenuAction)> fOnDone);
 	
 	// IGameButtonEvents
 

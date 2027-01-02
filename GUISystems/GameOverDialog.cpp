@@ -58,14 +58,18 @@ void CGameOverDialog::Destroy()
 }
 
 
-int	CGameOverDialog::Execute(IGameWindow *piParent)
+void CGameOverDialog::OnInitDialog()
 {
+	CGameDialogBase::OnInitDialog();
 	m_nStartTime=GetTimeStamp();
 	m_bAlreadyFinished=false;
 	if(m_piGameOverMusicSound){m_piGameOverMusicSound->Play();}
-	int nRes=CGameDialogBase::Execute(piParent);
+}
+
+void CGameOverDialog::OnEndDialog()
+{
 	if(m_piGameOverMusicSound){m_piGameOverMusicSound->Stop();}
-	return nRes;
+	CGameDialogBase::OnEndDialog();
 }
 
 void CGameOverDialog::OnDraw(IGenericRender *piRender)

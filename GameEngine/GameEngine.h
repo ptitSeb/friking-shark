@@ -41,6 +41,7 @@ class CGameEngineApp
 public:
 	CGameEngineApp();
 
+	// Runs the game until it ends. In browsers it returns at once, and the browser calls the frames.
 	void Run();
 	void InterpretCommandLine(std::string sExecutableFolder,std::vector<std::string> &vParams);
 };

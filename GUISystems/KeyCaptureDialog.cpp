@@ -39,14 +39,14 @@ void CKeyCaptureDialog::OnKeyDown(int nKey,bool *pbProcessed)
 		return;	
 	}
 	
+	// The first one counts, the dialog is still open until the next frame.
+	if(m_nKey){return;}
 	m_nKey=nKey;
 	EndDialog(DIALOG_OK);
 }
 
-bool CKeyCaptureDialog::CaptureKey(IGameWindow *piParent,unsigned int *pKey)
+void CKeyCaptureDialog::CaptureKey(IGameWindow *piParent,std::function<void(unsigned int)> fOnDone)
 {
 	m_nKey=0;
-	Execute(piParent);
-	*pKey=m_nKey;
-	return m_nKey!=0;
+	ExecuteAsync(piParent,[this,fOnDone](int nResult){fOnDone(m_nKey);});
 }

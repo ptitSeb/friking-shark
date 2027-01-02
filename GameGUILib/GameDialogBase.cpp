@@ -23,6 +23,8 @@
 CGameDialogBase::CGameDialogBase(void)
 {
 	m_bExecuting=false;
+	m_bEnding=false;
+	m_piOldFocus=NULL;
 	m_nDialogResult=DIALOG_OK;
 }
 
@@ -30,27 +32,38 @@ CGameDialogBase::~CGameDialogBase(void)
 {
 }
 
-int	CGameDialogBase::Execute(IGameWindow *piParent)
+bool CGameDialogBase::StartDialog(IGameWindow *piParent)
 {
 	IGameGUIManager *piManager=piParent?piParent->GetGUIManager():NULL;
 	IGameWindow *piOldFocus=piManager?piManager->GetFocusedWindow():NULL;
-	
-	int nResult=DIALOG_CANCEL;
-	
-	if(CGameWindowBase::InitWindow(piParent,true))
+	REL(piManager);
+
+	m_bEnding=false;
+	m_nDialogResult=DIALOG_CANCEL;
+	if(!CGameWindowBase::InitWindow(piParent,true))
 	{
-		m_piGUIManager->SetFocus(this);
-		
-		OnInitDialog();
-		Show(true);
-		m_piGUIManager->EnterGUILoop();
-		Show(false);
-		OnEndDialog();
-		
-		CGameWindowBase::DestroyWindow();
-		nResult=m_nDialogResult;
+		REL(piOldFocus);
+		return false;
 	}
-	
+	m_bExecuting=true;
+	m_piOldFocus=piOldFocus;
+	m_piGUIManager->SetFocus(this);
+	OnInitDialog();
+	Show(true);
+	return true;
+}
+
+void CGameDialogBase::FinishDialog()
+{
+	Show(false);
+	OnEndDialog();
+
+	IGameGUIManager *piManager=ADD(m_piGUIManager);
+	IGameWindow *piOldFocus=m_piOldFocus;
+	m_piOldFocus=NULL;
+	m_bExecuting=false;
+	CGameWindowBase::DestroyWindow();
+
 	if(piManager)
 	{
 		IGameGUIButton *piButton=QI(IGameGUIButton,piOldFocus);
@@ -62,13 +75,53 @@ int	CGameDialogBase::Execute(IGameWindow *piParent)
 	}
 	REL(piOldFocus);
 	REL(piManager);
-	return nResult;
+}
+
+int	CGameDialogBase::Execute(IGameWindow *piParent)
+{
+	if(!StartDialog(piParent)){return DIALOG_CANCEL;}
+	m_piGUIManager->EnterGUILoop();
+	FinishDialog();
+	return m_nDialogResult;
+}
+
+void CGameDialogBase::ExecuteAsync(IGameWindow *piParent,std::function<void(int)> fOnDone)
+{
+	if(!StartDialog(piParent)){fOnDone(DIALOG_CANCEL);return;}
+	m_fOnDone=fOnDone;
+}
+
+void CGameDialogBase::DestroyWindow()
+{
+	// Only if the game ends while the dialog is open.
+	if(m_bExecuting)
+	{
+		m_bExecuting=false;
+		m_fOnDone=nullptr;
+		REL(m_piOldFocus);
+	}
+	CGameWindowBase::DestroyWindow();
 }
 
 void CGameDialogBase::EndDialog(int nResult)
 {
+	if(!m_fOnDone)
+	{
+		m_nDialogResult=nResult;
+		m_piGUIManager->ExitGUILoop();
+		return;
+	}
+	if(m_bEnding){return;}
+	m_bEnding=true;
 	m_nDialogResult=nResult;
-	m_piGUIManager->ExitGUILoop();
+	m_piGUIManager->RunOnNextFrame([this]()
+	{
+		std::function<void(int)> fOnDone;
+		fOnDone.swap(m_fOnDone);
+		FinishDialog();
+		// Last, it may open this dialog again.
+		if(fOnDone){fOnDone(m_nDialogResult);}
+	});
 }
 
 void CGameDialogBase::OnInitDialog()

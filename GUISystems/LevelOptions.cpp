@@ -132,16 +132,18 @@ void CLevelOptions::OnInitDialog()
 	}
 }
 
-bool CLevelOptions::SelectOptions(IGameWindow *piParent,EGameMode *pMode,EGameDifficulty *pDifficulty,unsigned int *pnSelectedLevel)
+void CLevelOptions::SelectOptions(IGameWindow *piParent,EGameMode *pMode,EGameDifficulty *pDifficulty,unsigned int *pnSelectedLevel,std::function<void(bool)> fOnDone)
 {
 	m_eMode=*pMode;
 	m_nSelectedLevel=*pnSelectedLevel;
 	m_eDifficulty=*pDifficulty;
-	int nRes=Execute(piParent);
-	*pMode=m_eMode;
-	*pnSelectedLevel=m_nSelectedLevel;
-	*pDifficulty=m_eDifficulty;
-	return nRes==DIALOG_OK;
+	ExecuteAsync(piParent,[this,pMode,pDifficulty,pnSelectedLevel,fOnDone](int nResult)
+	{
+		*pMode=m_eMode;
+		*pnSelectedLevel=m_nSelectedLevel;
+		*pDifficulty=m_eDifficulty;
+		fOnDone(nResult==DIALOG_OK);
+	});
 }
 
 void CLevelOptions::OnKeyDown(int nKey,bool *pbProcessed)

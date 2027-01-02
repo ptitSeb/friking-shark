@@ -88,17 +88,17 @@ void CAudioOptions::UpdateGUI()
 	m_piSLSounds->SetText(sTemp);
 }
 
-bool CAudioOptions::Show(IGameWindow *piParent)
+void CAudioOptions::Show(IGameWindow *piParent,std::function<void()> fOnDone)
 {	
 	if(m_SoundManager.m_piSoundManager==NULL)
 	{
 		m_SoundManager.Attach("GameGUI","SoundManager");
 	}
-	Execute(piParent);
-	
-	m_SoundManager.Detach();
-	
-	return true;
+	ExecuteAsync(piParent,[this,fOnDone](int nResult)
+	{
+		m_SoundManager.Detach();
+		fOnDone();
+	});
 }
 
 void CAudioOptions::OnKeyDown(int nKey,bool *pbProcessed)

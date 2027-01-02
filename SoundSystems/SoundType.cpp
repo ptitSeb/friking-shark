@@ -67,16 +67,7 @@ bool CSoundType::LoadFromFile()
 {
 	bool bOk=true;
 	unsigned int nStartTime=GetTimeStamp();	
-	char sExt[1024]={0};
-	GetExtension(m_sFileName.c_str(),sExt);
-	if(strcasecmp(sExt,".OGG")==0)
-	{
-		bOk=LoadOgg();
-	}
-	else
-	{
-		bOk=LoadWav();
-	}
+	bOk=LoadOgg();
 	RTTRACE("CSoundType::LoadFromFile -> %s loaded (%d ms)",m_sFileName.c_str(),GetTimeStamp()-nStartTime);
 	return bOk;
 }
@@ -158,7 +149,7 @@ bool CSoundType::LoadOgg()
 		else
 		{
 			bOk=false;
-			RTTRACE("CSoundType::LoadOgg -> Failed to create buffer for file %s: Error %x:%s",m_sFileName.c_str(),error,alutGetErrorString(error));
+			RTTRACE("CSoundType::LoadOgg -> Failed to create buffer for file %s: Error %x",m_sFileName.c_str(),error);
 		}
 		
 	}
@@ -168,27 +159,6 @@ bool CSoundType::LoadOgg()
 	if(!bOk)
 	{
 		RTTRACE("CSoundType::LoadFromFile -> Failed to load sound %s.",m_sFileName.c_str());
-	}
-	return bOk;
-}
-
-bool CSoundType::LoadWav()
-{
-	bool bOk=true;
-
-	ReleaseAllSources();
-	if(m_iSoundBuffer){alDeleteBuffers(1,&m_iSoundBuffer);m_iSoundBuffer=AL_NONE;}
-	
-	m_iSoundBuffer=alutCreateBufferFromFile(m_sFileName.c_str());
-	if(m_iSoundBuffer==AL_NONE)
-	{
-		ALenum aluterror=alutGetError();
-		RTTRACE("CSoundType::LoadWav -> Failed to create sound buffer from file %s. Error %x:%s",m_sFileName.c_str(),aluterror,alutGetErrorString(aluterror));
-		bOk=false;
-	}
-	if(!bOk)
-	{
-		RTTRACE("CSoundType::LoadWav -> Failed to load sound %s.",m_sFileName.c_str());
 	}
 	return bOk;
 }

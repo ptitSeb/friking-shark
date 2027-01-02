@@ -252,6 +252,9 @@ void CPlayerManager::ProcessInput(IGameGUIManager *piGUIManager,unsigned int dwC
 
 bool CPlayerManager::CheckKey(IGameGUIManager *piGUIManager,const char *pKeyName)
 {
+#ifdef __EMSCRIPTEN__
+	if(WebPageIsActionHeld(pKeyName)){return true;}
+#endif
 	std::map<std::string,SKeyMapping>::iterator i=m_KeyboardMapping.find(pKeyName);
 	if(i!=m_KeyboardMapping.end())
 	{

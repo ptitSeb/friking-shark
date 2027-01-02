@@ -28,6 +28,8 @@
 
 SGBSHeader::SGBSHeader()
 {
+	// The bytes between the fields are written to the files as well.
+	memset((void*)this,0,sizeof(*this));
 	dwVersion=GBS_FILE_VERSION;
 	dwDataOffset=0;
 	dwFlags=0;

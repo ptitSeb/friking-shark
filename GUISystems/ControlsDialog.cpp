@@ -37,69 +37,73 @@ void CControlsDialog::OnButtonClicked(IGameGUIButton *piControl)
 		m_piBTOk->PlayClickSound();
 		EndDialog(DIALOG_OK);
 	}
-	else if(piControl==m_piBTUpA){ProcessKeyChange(&m_UpKeyMapping,0);UpdateGUI();}
-	else if(piControl==m_piBTDownA){ProcessKeyChange(&m_DownKeyMapping,0);UpdateGUI();}
-	else if(piControl==m_piBTLeftA){ProcessKeyChange(&m_LeftKeyMapping,0);UpdateGUI();}
-	else if(piControl==m_piBTRightA){ProcessKeyChange(&m_RightKeyMapping,0);UpdateGUI();}
-	else if(piControl==m_piBTFireA){ProcessKeyChange(&m_FireKeyMapping,0);UpdateGUI();}
-	else if(piControl==m_piBTBombA){ProcessKeyChange(&m_BombKeyMapping,0);UpdateGUI();}
+	else if(piControl==m_piBTUpA){ProcessKeyChange(&m_UpKeyMapping,0);}
+	else if(piControl==m_piBTDownA){ProcessKeyChange(&m_DownKeyMapping,0);}
+	else if(piControl==m_piBTLeftA){ProcessKeyChange(&m_LeftKeyMapping,0);}
+	else if(piControl==m_piBTRightA){ProcessKeyChange(&m_RightKeyMapping,0);}
+	else if(piControl==m_piBTFireA){ProcessKeyChange(&m_FireKeyMapping,0);}
+	else if(piControl==m_piBTBombA){ProcessKeyChange(&m_BombKeyMapping,0);}
 }
 
 void CControlsDialog::ProcessKeyChange(SKeyMapping *pKeyMapping, unsigned int nIndex)
 {
 	if(m_KeyCaptureDialog.m_piKeyCaptureDialog==NULL){return;}
 	
-	unsigned int nKey=0;
-	if(m_KeyCaptureDialog.m_piKeyCaptureDialog->CaptureKey(this,&nKey))
+	m_KeyCaptureDialog.m_piKeyCaptureDialog->CaptureKey(this,[this,pKeyMapping,nIndex](unsigned int nKey)
 	{
-		// Search for duplicates.
-		
-		bool bSameSelected=false;
-		
-		SKeyMapping *ppAllKeyMappings[]={&m_UpKeyMapping,&m_DownKeyMapping,&m_LeftKeyMapping,&m_RightKeyMapping,&m_FireKeyMapping,&m_BombKeyMapping,NULL};
-		SKeyMapping **ppCurrentKeyMapping=ppAllKeyMappings;
-		SKeyMapping *pInUse=NULL;
-		while(!pInUse && !bSameSelected && *ppCurrentKeyMapping!=NULL)
+		if(nKey){ProcessCapturedKey(pKeyMapping,nIndex,nKey);}
+	});
+}
+
+void CControlsDialog::ProcessCapturedKey(SKeyMapping *pKeyMapping, unsigned int nIndex, unsigned int nKey)
+{
+	// Search for duplicates.
+	
+	bool bSameSelected=false;
+	
+	SKeyMapping *ppAllKeyMappings[]={&m_UpKeyMapping,&m_DownKeyMapping,&m_LeftKeyMapping,&m_RightKeyMapping,&m_FireKeyMapping,&m_BombKeyMapping,NULL};
+	SKeyMapping **ppCurrentKeyMapping=ppAllKeyMappings;
+	SKeyMapping *pInUse=NULL;
+	while(!pInUse && !bSameSelected && *ppCurrentKeyMapping!=NULL)
+	{
+		for(unsigned int x=0;x<(*ppCurrentKeyMapping)->vValidCombinations.size();x++)
 		{
-			for(unsigned int x=0;x<(*ppCurrentKeyMapping)->vValidCombinations.size();x++)
+			if((*ppCurrentKeyMapping)->vValidCombinations[x].nKey==(int)nKey)
 			{
-				if((*ppCurrentKeyMapping)->vValidCombinations[x].nKey==(int)nKey)
-				{
-					bSameSelected=((*ppCurrentKeyMapping)->sFriendlyName==pKeyMapping->sFriendlyName);
-					pInUse=(*ppCurrentKeyMapping);
-					break;
-				}
-			}
-			ppCurrentKeyMapping++;
-		}
-		
-		if(bSameSelected){return;}
-		if(pInUse)
-		{
-			std::string sText="Key assigned to ";
-			sText+=pInUse->sFriendlyName;
-			sText+=". Reassign?";
-			
-			if(!ConfirmDialog(sText,"Friking shark",eMessageDialogType_Warning))
-			{
-				return;
-			}
-			else
-			{
-				pInUse->vValidCombinations.clear();
+				bSameSelected=((*ppCurrentKeyMapping)->sFriendlyName==pKeyMapping->sFriendlyName);
+				pInUse=(*ppCurrentKeyMapping);
+				break;
 			}
 		}
-		
-		
-		if(nIndex<pKeyMapping->vValidCombinations.size())
-		{
-			pKeyMapping->vValidCombinations[nIndex].nKey=nKey;
-		}
-		else
-		{
-			pKeyMapping->vValidCombinations.push_back(SKeyCombination(nKey));
-		}
+		ppCurrentKeyMapping++;
 	}
+	
+	if(bSameSelected){return;}
+	if(!pInUse){AssignKey(pKeyMapping,nIndex,nKey);return;}
+
+	std::string sText="Key assigned to ";
+	sText+=pInUse->sFriendlyName;
+	sText+=". Reassign?";
+	
+	ConfirmDialogAsync(sText,"Friking shark",eMessageDialogType_Warning,[this,pKeyMapping,pInUse,nIndex,nKey](bool bConfirmed)
+	{
+		if(!bConfirmed){return;}
+		pInUse->vValidCombinations.clear();
+		AssignKey(pKeyMapping,nIndex,nKey);
+	});
+}
+
+void CControlsDialog::AssignKey(SKeyMapping *pKeyMapping, unsigned int nIndex, unsigned int nKey)
+{
+	if(nIndex<pKeyMapping->vValidCombinations.size())
+	{
+		pKeyMapping->vValidCombinations[nIndex].nKey=nKey;
+	}
+	else
+	{
+		pKeyMapping->vValidCombinations.push_back(SKeyCombination(nKey));
+	}
+	UpdateGUI();
 }
 
 void CControlsDialog::UpdateRow(IGameGUIButton *piKey1Button,SKeyMapping *pKeyMapping)
@@ -131,7 +135,7 @@ void CControlsDialog::OnInitDialog()
 	}
 }
 
-bool CControlsDialog::SelectControls(IGameWindow *piParent,IPlayerProfile *piProfile)
+void CControlsDialog::SelectControls(IGameWindow *piParent,IPlayerProfile *piProfile,std::function<void()> fOnDone)
 {
 	if(piProfile)
 	{
@@ -143,16 +147,19 @@ bool CControlsDialog::SelectControls(IGameWindow *piParent,IPlayerProfile *piPro
 		piProfile->GetKeyMapping("FireBomb",&m_BombKeyMapping);
 	}
 
-	Execute(piParent);
-	
-	piProfile->SetKeyMapping("MoveForward",&m_UpKeyMapping);
-	piProfile->SetKeyMapping("MoveBackward",&m_DownKeyMapping);
-	piProfile->SetKeyMapping("MoveLeft",&m_LeftKeyMapping);
-	piProfile->SetKeyMapping("MoveRight",&m_RightKeyMapping);
-	piProfile->SetKeyMapping("FireBullets",&m_FireKeyMapping);
-	piProfile->SetKeyMapping("FireBomb",&m_BombKeyMapping);
-	
-	return true;
+	ExecuteAsync(piParent,[this,piProfile,fOnDone](int nResult)
+	{
+		if(piProfile)
+		{
+			piProfile->SetKeyMapping("MoveForward",&m_UpKeyMapping);
+			piProfile->SetKeyMapping("MoveBackward",&m_DownKeyMapping);
+			piProfile->SetKeyMapping("MoveLeft",&m_LeftKeyMapping);
+			piProfile->SetKeyMapping("MoveRight",&m_RightKeyMapping);
+			piProfile->SetKeyMapping("FireBullets",&m_FireKeyMapping);
+			piProfile->SetKeyMapping("FireBomb",&m_BombKeyMapping);
+		}
+		fOnDone();
+	});
 }
 
 void CControlsDialog::OnKeyDown(int nKey,bool *pbProcessed)

@@ -36,6 +36,7 @@ enum EGameInterfaceState
 	eGameInterfaceState_EndWait,
 	eGameInterfaceState_EndCourtain,
 	eGameInterfaceState_StopManuallyWithCourtain,
+	eGameInterfaceState_GameOverDialogs,
 	eGameInterfaceState_GameOverCourtain
 };
 
@@ -173,6 +174,7 @@ class CGameInterface: virtual public CGameWindowBase, virtual public IGameInterf
 	void StartGame(IPlayerProfile *piProfile,SGameState *pGame);
 	void StopGame();
 	void StopManuallyWithCourtain();
+	void FinishGameOver();
 	void ResetGame();
 	
 	void GetGameState(SGameState *pState);

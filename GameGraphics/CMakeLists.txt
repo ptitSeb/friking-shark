@@ -7,6 +7,7 @@ SET (SRCS_GAMEGRAPHICS
 	./GameGraphics/OpenGLFont.h
 	./GameGraphics/OpenGLGraphics.h
 	./GameGraphics/OpenGLLight.h
+	./GameGraphics/OpenGLMath.h
 	./GameGraphics/OpenGLModel.h
 	./GameGraphics/OpenGLRender.h
 	./GameGraphics/OpenGLShader.h
@@ -15,7 +16,6 @@ SET (SRCS_GAMEGRAPHICS
 	./GameGraphics/resource.h
 	./GameGraphics/stdafx.h
 
-	./GameGraphics/GLee.c
 	./GameGraphics/GameGraphics.cpp
 	./GameGraphics/OpenGLCamera.cpp
 	./GameGraphics/OpenGLFont.cpp
@@ -27,6 +27,13 @@ SET (SRCS_GAMEGRAPHICS
 	./GameGraphics/OpenGLViewport.cpp
 	./GameGraphics/stdafx.cpp
 )
+
+if(EMSCRIPTEN)
+	# OpenGL 1 and 2 with WebGL 2
+	LIST(APPEND SRCS_GAMEGRAPHICS ./GameGraphics/GLES/GLESShim.h ./GameGraphics/GLES/GLESShim.cpp)
+else()
+	LIST(APPEND SRCS_GAMEGRAPHICS ./GameGraphics/GLee.c)
+endif()
 
 if(STATIC_BUILD)
 	ADD_LIBRARY ( GameGraphics STATIC ${SRCS_GAMEGRAPHICS} )

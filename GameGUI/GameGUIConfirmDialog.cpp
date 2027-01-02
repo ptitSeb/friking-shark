@@ -88,6 +88,14 @@ bool CGameGUIConfirmDialog::Confirm(IGameWindow *piParent,std::string sText,std:
 	return Execute(piParent)==DIALOG_OK;
 }
 
+void CGameGUIConfirmDialog::ConfirmAsync(IGameWindow *piParent,std::string sText,std::string sTitle,EMessageDialogType eType,std::function<void(bool)> fOnDone)
+{
+	m_eType=eType;
+	m_sText=sText;
+	m_sTitle=sTitle;
+	ExecuteAsync(piParent,[fOnDone](int nResult){fOnDone(nResult==DIALOG_OK);});
+}
+
 
 
 

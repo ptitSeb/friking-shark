@@ -81,6 +81,10 @@ void CMainMenu::OnInitDialog()
 	
 	if(m_piBTContinue){m_piBTContinue->Activate(m_bAllowContinue);}
 	if(m_piBTLoad){m_piBTLoad->Activate(m_bAllowLoad);}
+#ifdef __EMSCRIPTEN__
+	// A page can't close itself.
+	if(m_piBTExit){m_piBTExit->Show(false);}
+#endif
 	if(m_piLastFocusedWindow && m_piLastFocusedWindow->IsActive())
 	{
 		IGameGUIButton *piButton=QI(IGameGUIButton,m_piLastFocusedWindow);
@@ -110,10 +114,9 @@ void CMainMenu::Destroy()
 	CGameDialogBase::Destroy();
 }
 
-eMainMenuAction CMainMenu::Show(IGameWindow *piParent,bool bAllowContinue, bool bAllowLoad)
+void CMainMenu::Show(IGameWindow *piParent,bool bAllowContinue, bool bAllowLoad,std::function<void(eMainMenuAction)> fOnDone)
 {
 	m_bAllowLoad=bAllowLoad;
 	m_bAllowContinue=bAllowContinue;
-	int nRes=Execute(piParent);
-	return (eMainMenuAction)nRes;
+	ExecuteAsync(piParent,[fOnDone](int nResult){fOnDone((eMainMenuAction)nResult);});
 }

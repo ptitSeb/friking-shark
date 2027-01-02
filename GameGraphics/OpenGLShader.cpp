@@ -84,32 +84,32 @@ bool COpenGLShader::Compile()
   if(m_sFragmentShaderCode.length()==0 && m_sVertexShaderCode.length()==0){return false;}
   m_bTriedToCompile=true;
   
-  m_hShaderProgram=glCreateProgramObjectARB();
+  m_hShaderProgram=glCreateProgram();
   bOk=(m_hShaderProgram!=0);
 
   if(bOk && m_sVertexShaderCode.length())
   {
-    m_hVertexShader=glCreateShaderObjectARB(GL_VERTEX_SHADER_ARB);
+    m_hVertexShader=glCreateShader(GL_VERTEX_SHADER);
     if(m_hVertexShader)
     {
       GLint glResult=0,iSize=m_sVertexShaderCode.length();
 	  const char *psCode=m_sVertexShaderCode.c_str();
-	  if(bOk){glShaderSourceARB(m_hVertexShader,1,const_cast<const GLcharARB**>(&psCode),&iSize);}
+	  if(bOk){glShaderSource(m_hVertexShader,1,const_cast<const GLchar**>(&psCode),&iSize);}
       if(bOk)
 	  {
-		  glCompileShaderARB(m_hVertexShader);
-		  glGetObjectParameterivARB(m_hVertexShader,GL_OBJECT_COMPILE_STATUS_ARB,&glResult);
+		  glCompileShader(m_hVertexShader);
+		  glGetShaderiv(m_hVertexShader,GL_COMPILE_STATUS,&glResult);
 		  bOk=(glResult==1);
 
 		  char sOuputBuffer[1024*16];
 		  sOuputBuffer[0]=0;
 		  int nLength=0;
-		  glGetInfoLogARB(m_hVertexShader,sizeof(sOuputBuffer),&nLength,sOuputBuffer);
+		  glGetShaderInfoLog(m_hVertexShader,sizeof(sOuputBuffer),&nLength,sOuputBuffer);
 		  if(!bOk){RTTRACE("COpenGLShader::Compile -> Vertex Shader compilation Failed");}
 		  if(sOuputBuffer[0]!=0){RTTRACE(sOuputBuffer);}
 		  if(!bOk && sOuputBuffer[0]!=0){RTTRACE(m_sVertexShaderCode.c_str());}
 	  }
-      if(bOk){glAttachObjectARB(m_hShaderProgram,m_hVertexShader);}
+      if(bOk){glAttachShader(m_hShaderProgram,m_hVertexShader);}
 	}
     else
     {
@@ -118,27 +118,27 @@ bool COpenGLShader::Compile()
   }
   if(bOk && m_sFragmentShaderCode.length())
   {
-    m_hFragmentShader=glCreateShaderObjectARB(GL_FRAGMENT_SHADER_ARB);
+    m_hFragmentShader=glCreateShader(GL_FRAGMENT_SHADER);
     if(m_hFragmentShader)
     {
 	  GLint glResult=0,iSize=m_sFragmentShaderCode.length();
 	  const char *psCode=m_sFragmentShaderCode.c_str();
-	  if(bOk){glShaderSourceARB(m_hFragmentShader,1,const_cast<const GLcharARB**>(&psCode),&iSize);}
+	  if(bOk){glShaderSource(m_hFragmentShader,1,const_cast<const GLchar**>(&psCode),&iSize);}
       if(bOk)
 	  {
-		  glCompileShaderARB(m_hFragmentShader);
-		  glGetObjectParameterivARB(m_hFragmentShader,GL_OBJECT_COMPILE_STATUS_ARB,&glResult);
+		  glCompileShader(m_hFragmentShader);
+		  glGetShaderiv(m_hFragmentShader,GL_COMPILE_STATUS,&glResult);
 		  bOk=(glResult==1);
 
 		  char sOuputBuffer[1024*16];
 		  sOuputBuffer[0]=0;
 		  int nLength=0;
-		  glGetInfoLogARB(m_hFragmentShader,sizeof(sOuputBuffer),&nLength,sOuputBuffer);
+		  glGetShaderInfoLog(m_hFragmentShader,sizeof(sOuputBuffer),&nLength,sOuputBuffer);
 		  if(!bOk){RTTRACE("COpenGLShader::Compile -> Fragment Shader compilation Failed");}
 		  if(sOuputBuffer[0]!=0){RTTRACE(sOuputBuffer);}
 		  if(!bOk && sOuputBuffer[0]!=0){RTTRACE(m_sFragmentShaderCode.c_str());}
 	  }
-      if(bOk){glAttachObjectARB(m_hShaderProgram,m_hFragmentShader);}
+      if(bOk){glAttachShader(m_hShaderProgram,m_hFragmentShader);}
 
     }
     else
@@ -149,13 +149,13 @@ bool COpenGLShader::Compile()
   if(bOk)
   {
     GLint glResult=0;
-	glLinkProgramARB(m_hShaderProgram);
-    glGetObjectParameterivARB(m_hShaderProgram,GL_OBJECT_LINK_STATUS_ARB,&glResult);
+	glLinkProgram(m_hShaderProgram);
+    glGetProgramiv(m_hShaderProgram,GL_LINK_STATUS,&glResult);
     bOk=(glResult==1);
 	char sOuputBuffer[1024*16];
 	sOuputBuffer[0]=0;
 	int nLength=0;
-	glGetInfoLogARB(m_hShaderProgram,sizeof(sOuputBuffer),&nLength,sOuputBuffer);
+	glGetProgramInfoLog(m_hShaderProgram,sizeof(sOuputBuffer),&nLength,sOuputBuffer);
 	if(sOuputBuffer[0]!=0){RTTRACE(sOuputBuffer);}
 	RTTRACE(bOk?"COpenGLShader::Compile -> Shader link Succeeded":"COpenGLShader::Compile -> Shader link failed");
   }
@@ -165,9 +165,9 @@ bool COpenGLShader::Compile()
 
 void COpenGLShader::FreeShader()
 {
-  if(m_hVertexShader){glDetachObjectARB(m_hShaderProgram,m_hVertexShader);glDeleteObjectARB(m_hVertexShader);m_hVertexShader=0;}
-  if(m_hFragmentShader){glDetachObjectARB(m_hShaderProgram,m_hFragmentShader);glDeleteObjectARB(m_hFragmentShader);m_hFragmentShader=0;}
-  if(m_hShaderProgram){glDeleteObjectARB(m_hShaderProgram);m_hShaderProgram=0;}
+  if(m_hVertexShader){glDetachShader(m_hShaderProgram,m_hVertexShader);glDeleteShader(m_hVertexShader);m_hVertexShader=0;}
+  if(m_hFragmentShader){glDetachShader(m_hShaderProgram,m_hFragmentShader);glDeleteShader(m_hFragmentShader);m_hFragmentShader=0;}
+  if(m_hShaderProgram){glDeleteProgram(m_hShaderProgram);m_hShaderProgram=0;}
   std::map<std::string,SUniformData>::iterator i;
   for(i=m_mUniforms.begin();i!=m_mUniforms.end();i++)
   {
@@ -183,35 +183,35 @@ bool COpenGLShader::Activate()
 	  if(!Compile()){return false;}
 	}
   
-	glUseProgramObjectARB(m_hShaderProgram);
+	glUseProgram(m_hShaderProgram);
   
 	std::map<std::string,SUniformData>::iterator i;
 	for(i=m_mUniforms.begin();i!=m_mUniforms.end();i++)
 	{
 		SUniformData *pData=&i->second;
-		if(pData->nLocation==-1){pData->nLocation=glGetUniformLocationARB(m_hShaderProgram, i->first.c_str());}
+		if(pData->nLocation==-1){pData->nLocation=glGetUniformLocation(m_hShaderProgram, i->first.c_str());}
 		if(!pData->bModified){continue;}
 		pData->bModified=false;
 		
 		switch(i->second.eType)
 		{
 			case eUniformType_Int:
-				glUniform1iARB(pData->nLocation, pData->nValue);
+				glUniform1i(pData->nLocation, pData->nValue);
 			break;
 			case eUniformType_Float:
-				glUniform1fARB(pData->nLocation, pData->fValue);
+				glUniform1f(pData->nLocation, pData->fValue);
 			break;
 			case eUniformType_Vector2:
-				glUniform2fARB(pData->nLocation, (float)pData->vVector.c[0],(float)pData->vVector.c[1]);
+				glUniform2f(pData->nLocation, (float)pData->vVector.c[0],(float)pData->vVector.c[1]);
 			break;
 			case eUniformType_Vector3:
-				glUniform3fARB(pData->nLocation, (float)pData->vVector.c[0],(float)pData->vVector.c[1],(float)pData->vVector.c[2]);
+				glUniform3f(pData->nLocation, (float)pData->vVector.c[0],(float)pData->vVector.c[1],(float)pData->vVector.c[2]);
 				break;
 			case eUniformType_Color:
-				glUniform4fARB(pData->nLocation, (float)pData->vColor.c[0],(float)pData->vColor.c[1],(float)pData->vColor.c[2],(float)pData->fAlpha);
+				glUniform4f(pData->nLocation, (float)pData->vColor.c[0],(float)pData->vColor.c[1],(float)pData->vColor.c[2],(float)pData->fAlpha);
 			break;
 			case eUniformType_Matrix:
-				glUniformMatrix4fvARB(pData->nLocation,  1,true,pData->matrix);
+				glUniformMatrix4fv(pData->nLocation,  1,true,pData->matrix);
 			break;
 			default:
 				break;
@@ -368,7 +368,7 @@ void COpenGLShader::AddUniform( std::string sUniformName,const CVector &vColor, 
 
 void COpenGLShader::Deactivate()
 {
-  if(m_hShaderProgram){glUseProgramObjectARB(0);}
+  if(m_hShaderProgram){glUseProgram(0);}
 }
 
 bool COpenGLShader::Unserialize(ISystemPersistencyNode *piNode)

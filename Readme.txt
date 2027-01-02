@@ -1,18 +1,39 @@
 How to build:
 
-1) Install the following packages:
+1) Install the following packages (names as in Debian and Ubuntu):
 
-	mesa-libGL-devel.i386 
-	mesa-libGLU-devel.i386
-	libXrandr-devel.i386
-	libopenal-dev 
-	libalut-dev
+	cmake
+	g++
+	libgl-dev
+	libx11-dev
+	libxrandr-dev
+	libopenal-dev
 	libogg-dev
 	libvorbis-dev
+
+   For the SDL version also libsdl2-dev and libsdl2-ttf-dev, and use
+   "cmake -DSDL=ON ." in the next step.
 
 2) Run "cmake ."
 
 3) Run "make". Faster with make -j<number of cpus> :)
+
+Web version:
+
+	1) Install the Emscripten SDK, https://emscripten.org (made with version 6.0.12).
+
+	2) Run "EMSDK=<path of the SDK> web/build.sh". A native C++ compiler is
+	   needed too, for a tool that prepares the data.
+
+	3) Put the files in build-web/dist on a web server. They don't work when
+	   opened from disk. To try it: "python3 -m http.server -d build-web/dist"
+
+	It needs a browser with WebGL 2. Space fires, B drops a bomb (Options
+	changes the keys), and phones and tablets get touch controls. Options, saved games and
+	high scores stay in the browser (localStorage).
+
+	"web/test.mjs" tests it with Node 22+ and a Chromium based browser, for
+	example "BROWSER=chromium web/test.mjs". See also docs/web-performance.md.
 
 How to use:
 

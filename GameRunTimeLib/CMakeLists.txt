@@ -1,5 +1,6 @@
 SET (SRCS_GAMERUNTIMELIB
 
+	./Benchmark.h
 	./ConfigFile.h
 	./EventBase.h
 	./GameRunTimeLib.h
@@ -12,7 +13,9 @@ SET (SRCS_GAMERUNTIMELIB
 	./SystemObjectBase.h
 	./SystemObjectWrapper.h
 	./SystemUnknownBase.h
+	./WebPage.h
 
+	./Benchmark.cpp
 	./ConfigFile.cpp
 	./EventBase.cpp
 	./Persistency.cpp
@@ -24,6 +27,7 @@ SET (SRCS_GAMERUNTIMELIB
 	./SystemObjectBase.cpp
 	./SystemObjectWrapper.cpp
 	./SystemUnknownBase.cpp
+	./WebPage.cpp
 )
 
 ADD_LIBRARY (GameRunTimeLib STATIC ${SRCS_GAMERUNTIMELIB})

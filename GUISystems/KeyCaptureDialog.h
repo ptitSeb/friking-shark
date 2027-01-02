@@ -24,7 +24,7 @@ class CKeyCaptureDialog: virtual public CGameDialogBase,virtual public IKeyCaptu
 	
 public:
 
-	bool CaptureKey(IGameWindow *piParent,unsigned int *pKey);
+	void CaptureKey(IGameWindow *piParent,std::function<void(unsigned int)> fOnDone);
 	
 	void OnKeyDown(int nKey,bool *pbProcessed);
 	

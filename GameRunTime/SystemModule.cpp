@@ -21,24 +21,32 @@
 #include "SystemModule.h"
 #ifdef STATIC_BUILD
 #include "SystemModuleHelpers.h"
+#ifdef __EMSCRIPTEN__
+#define GO_TOOL_CLASSES()
+#else
+// Editors and test tools
+#define GO_TOOL_CLASSES() \
+GO(BSPDebugger)\
+GO(EntityEditor)\
+GO(FormationEditor)\
+GO(IATestSystems)\
+GO(ScenarioEditor)
+#endif
+
 #define GO_ALL_CLASS() \
 GO(AirUnitTypes)\
 GO(AnimationSystems)\
 GO(BonusTypes)\
-GO(BSPDebugger)\
-GO(EntityEditor)\
-GO(FormationEditor)\
 GO(GameGraphics)\
 GO(GameGUI)\
 GO(GameManagers)\
 GO(GroundUnitTypes)\
 GO(GUISystems)\
-GO(IATestSystems)\
 GO(ParticleSystems)\
 GO(PlayAreaElements)\
-GO(ScenarioEditor)\
 GO(SoundSystems)\
 GO(WeaponTypes)\
+GO_TOOL_CLASSES()
 
 #define GO(CLASS) \
 extern bool SystemModuleRegister_##CLASS(ISystem *piSystem);\

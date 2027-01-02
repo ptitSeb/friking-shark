@@ -55,6 +55,9 @@ class COpenGLTexture : virtual public CSystemObjectBase,virtual public IGenericT
 	void Clear();
 
 	bool LoadFromFile();
+	bool LoadPixels();
+	bool HasPixels();
+	void FreePixels();
 	bool Unserialize(ISystemPersistencyNode *piNode);
 
 	bool CreateBackBuffer(bool bDepth,IGenericViewport *piViewport);

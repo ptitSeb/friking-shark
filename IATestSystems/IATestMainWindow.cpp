@@ -17,7 +17,8 @@
 
 
 #include "./stdafx.h"
-#include <GL/glu.h>
+#include <GL/gl.h>
+#include "OpenGLMath.h"
 #include "resource.h"
 #include "GameRunTimeLib.h"
 #include "GameGUILib.h"
@@ -352,8 +353,10 @@ CVector	CIATestMainWindow::UnProject(double x, double y)
 {
 	CVector vScreen;
 	CVector vUnprojected;
-	gluProject(0,0,0,m_pdModelMatrix,m_pdProjectionMatrix,m_pnViewport,&vScreen.c[0],&vScreen.c[1],&vScreen.c[2]);
-	gluUnProject(x,y,vScreen.c[2],m_pdModelMatrix,m_pdProjectionMatrix,m_pnViewport,&vUnprojected.c[0],&vUnprojected.c[1],&vUnprojected.c[2]);
+	ProjectGLPoint(Origin.c,m_pdModelMatrix,m_pdProjectionMatrix,m_pnViewport,vScreen.c);
+	vScreen.c[0]=x;
+	vScreen.c[1]=y;
+	UnProjectGLPoint(vScreen.c,m_pdModelMatrix,m_pdProjectionMatrix,m_pnViewport,vUnprojected.c);
 	return vUnprojected;
 }	
 

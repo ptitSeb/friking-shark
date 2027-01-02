@@ -48,9 +48,9 @@ struct SUniformData
 class COpenGLShader: virtual public CSystemObjectBase, virtual public IGenericShader
 {
   bool        m_bTriedToCompile;
-  GLhandleARB m_hVertexShader;
-  GLhandleARB m_hFragmentShader;
-  GLhandleARB m_hShaderProgram;
+  GLuint      m_hVertexShader;
+  GLuint      m_hFragmentShader;
+  GLuint      m_hShaderProgram;
 
   std::string m_sVertexShader;
   std::string m_sVertexShaderCode;

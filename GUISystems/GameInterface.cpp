@@ -297,6 +297,12 @@ void CGameInterface::StopManuallyWithCourtain()
 	CloseCourtain();
 }
 
+void CGameInterface::FinishGameOver()
+{
+	m_eState=eGameInterfaceState_GameOverCourtain;
+	CloseCourtain();
+}
+
 void CGameInterface::ResetGame()
 {
 	if(!m_bGameSystemInitialized){return;}
@@ -485,15 +491,16 @@ void CGameInterface::OnDraw(IGenericRender *piRender)
 		m_bPlayerKilledOnPreviousFrame=false;
 		if(m_nLivesLeft==0)
 		{
+			// The curtain closes after the dialogs, see FinishGameOver().
+			m_eState=eGameInterfaceState_GameOverDialogs;
 			NOTIFY_EVENT(IGameInterfaceWindowEvents,OnScenarioFinished(eScenarioFinishedReason_GameOver));
-			m_eState=eGameInterfaceState_GameOverCourtain;
 		}
 		else
 		{
 			NOTIFY_EVENT(IGameInterfaceWindowEvents,OnPlayerKilled());
 			m_eState=eGameInterfaceState_KilledCourtain;
+			CloseCourtain();
 		}		
-		CloseCourtain();
 	}	
 
 	m_FrameManagerWrapper.m_piFrameManager->ProcessFrame();
@@ -628,10 +635,11 @@ void CGameInterface::OnDraw(IGenericRender *piRender)
 			
 			m_piParent->GetRealRect(&sParentRect);
 			double dPlayAreaAspectRatio=piCamera->GetAspectRatio();
-			sRect.y=0;
-			sRect.w=sParentRect.h*dPlayAreaAspectRatio;
+			// As large as possible in the middle
+			sRect.w=std::min(sParentRect.w,sParentRect.h*dPlayAreaAspectRatio);
+			sRect.h=sRect.w/dPlayAreaAspectRatio;
 			sRect.x=(sParentRect.w-sRect.w)*0.5;
-			sRect.h=sParentRect.h;
+			sRect.y=(sParentRect.h-sRect.h)*0.5;
 			
 			SetReferenceSystem(eGameGUIReferenceSystem_Absolute);
 			SetRect(&sRect);

@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<!--
+Part of Friking Shark, web version, based on No Gravity's and Raptor's web versions.
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+<head>
+	<title>Friking Shark</title>
+	<meta charset="utf-8">
+	<meta name="description" content="Friking Shark, a 3D remake of the arcade shoot 'em up Flying Shark, for the web">
+	<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+	<meta name="theme-color" content="#000000">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<link rel="icon" href="icon.png">
+	<style>
+	:root {
+		--accent: #e0a848;
+	}
+	a {
+		color: var(--accent);
+	}
+	/* Safari on phones hides its address bar only if the page can scroll: so the page is as high as the screen
+	   without the bar (100vh), and the game as high as what's visible (100dvh). Don't use a fixed body here. */
+	html {
+		height: 100vh;
+		background: black;
+	}
+	body {
+		color: #ccc;
+		font: 16px monospace;
+		margin: 0;
+		position: relative;
+		height: 100vh;
+		height: 100dvh;
+		display: flex;
+		flex-direction: column;
+	}
+	/* No scrolling by accident while playing. */
+	body.game {
+		touch-action: none;
+	}
+	#view {
+		flex: 1;
+		min-height: 0;
+		position: relative;
+	}
+	/* The game sets its resolution to this size. */
+	canvas {
+		display: block;
+		position: absolute;
+		inset: 0;
+		width: 100% !important;
+		height: 100% !important;
+		outline: none;
+		touch-action: none;
+	}
+
+	/* Start screen, loading, errors */
+	#overlay {
+		position: absolute;
+		inset: 0 0 auto;
+		min-height: 100%;		/* if it doesn't fit, the page scrolls */
+		box-sizing: border-box;
+		z-index: 4;
+		display: none;
+		flex-direction: column;
+		align-items: center;
+		padding: 20px;
+		text-align: center;
+		background: #000a;
+	}
+	body.start #overlay, body.loading #overlay, body.message #overlay {
+		display: flex;
+	}
+	#start, #loading, #message {
+		display: none;
+		margin: auto;			/* (unlike justify-content, this keeps the top reachable if it doesn't fit) */
+	}
+	body.start #start, body.loading:not(.message) #loading, body.message #message {
+		display: block;
+	}
+	h1 {
+		margin: 0 0 12px;
+		color: var(--accent);
+	}
+	button {
+		font: inherit;
+		color: #fff;
+		background: #222;
+		border: 1px solid var(--accent);
+		border-radius: 12px;
+		padding: 10px 20px;
+		cursor: pointer;
+	}
+	#play {
+		font-size: clamp(18px, 5vw, 24px);
+		padding: 14px 1.5em;
+		margin: 12px;
+	}
+	#start small {
+		display: block;
+		line-height: 1.6;
+		color: #999;
+	}
+	body.touch .keyboard, body:not(.touch) .fingers {
+		display: none;
+	}
+	#spinner {
+		width: 48px;
+		height: 48px;
+		margin: 0 auto 16px;
+		border: 3px solid #333;
+		border-left-color: var(--accent);
+		border-radius: 50%;
+		animation: spin 1.1s infinite linear;
+	}
+	@keyframes spin {
+		to { transform: rotate(360deg); }
+	}
+	#message p {
+		max-width: 500px;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+
+	/* Touch controls: beside the play area in landscape, below it in portrait. */
+	#touch {
+		--key: clamp(48px, 16vh, 68px);
+		--edge: 12px;
+		display: none;
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+	}
+	body.touch.game:not(.start):not(.loading):not(.message) #touch {
+		display: block;
+	}
+	#touch div {
+		box-sizing: border-box;
+	}
+	#arrows, #actions, #top {
+		position: absolute;
+		pointer-events: auto;
+		touch-action: none;
+	}
+	#arrows, #actions {
+		bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+		display: grid;
+	}
+	#arrows {
+		left: calc(var(--edge) + env(safe-area-inset-left));
+		grid-template: repeat(3, var(--key)) / repeat(3, var(--key));
+	}
+	#actions {
+		right: calc(var(--edge) + env(safe-area-inset-right));
+		grid-template: repeat(3, var(--key)) / repeat(2, var(--key));
+	}
+	.key {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		margin: 2px;
+		border: 1px solid #e0a848a0;
+		border-radius: 12px;
+		background: #e0a84830;
+		color: #ddd;
+		font-size: 14px;
+		text-shadow: 0 0 3px #000;
+	}
+	.key.held {
+		background: #e0a848c0;
+		color: #fff;
+	}
+	#arrows .key {
+		font-size: 22px;
+	}
+	#up { grid-area: 1 / 2; }
+	#left { grid-area: 2 / 1; }
+	#right { grid-area: 2 / 3; }
+	#down { grid-area: 3 / 2; }
+	#actions .key {
+		border-radius: 50%;
+	}
+	#bomb { grid-area: 1 / 2; }
+	#fire { grid-area: 2 / 1 / 4 / 3; font-size: 18px; }
+	#top {
+		top: calc(8px + env(safe-area-inset-top));
+		right: calc(var(--edge) + env(safe-area-inset-right));
+	}
+	#top .key {
+		width: 52px;
+		height: 44px;
+	}
+
+	#notice {
+		position: absolute;
+		z-index: 2;
+		inset: 12px 12px auto;
+		padding: 10px;
+		text-align: center;
+		border-radius: 12px;
+		background: #000c;
+		pointer-events: none;
+	}
+
+	/* Name for the high scores */
+	#name {
+		display: none;
+		position: absolute;
+		z-index: 3;
+		inset: 0;
+		padding: 20px;
+		align-items: flex-start;
+		justify-content: center;
+		background: #000a;
+	}
+	body.name #name {
+		display: flex;
+	}
+	#name input {
+		font: inherit;
+		min-width: 0;
+		width: 16em;
+		color: #fff;
+		background: #111;
+		border: 1px solid var(--accent);
+		border-radius: 12px;
+		padding: 10px;
+		margin-right: 8px;
+	}
+	@media (orientation: portrait) {
+		/* The room stays there in menus, so that the picture doesn't change its size all the time. */
+		body.touch:not(.start):not(.loading) #touch {
+			display: block;
+		}
+		body.touch:not(.game) #touch > div {
+			visibility: hidden;
+		}
+		#touch {
+			--key: clamp(48px, 16vw, 68px);
+			position: relative;
+			inset: auto;
+			flex: none;
+			height: calc(var(--key) * 3 + 64px + env(safe-area-inset-bottom));
+		}
+		/* Away from the bomb */
+		#top {
+			top: 8px;
+			right: calc(50% - 26px);
+		}
+	}
+	</style>
+</head>
+<body class="start">
+	<div id="view">
+		<canvas id="canvas" tabindex="-1"></canvas>
+	</div>
+
+	<div id="touch" aria-hidden="true">
+		<div id="arrows">
+			<div class="key" id="up">&#9650;&#xFE0E;</div>
+			<div class="key" id="left">&#9664;&#xFE0E;</div>
+			<div class="key" id="right">&#9654;&#xFE0E;</div>
+			<div class="key" id="down">&#9660;&#xFE0E;</div>
+		</div>
+		<div id="actions">
+			<div class="key" id="bomb">Bomb</div>
+			<div class="key" id="fire">Fire</div>
+		</div>
+		<div id="top">
+			<div class="key" id="pause">II</div>
+		</div>
+	</div>
+
+	<div id="notice" role="status" hidden></div>
+
+	<form id="name">
+		<input id="nametext" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Your name" placeholder="Your name">
+		<button>OK</button>
+	</form>
+
+	<div id="overlay">
+		<div id="start">
+			<h1>Friking Shark</h1>
+			<button id="play">Click here to load</button>
+			<small>
+				@DOWNLOAD_SIZE@ MB download<br><br>
+				<span class="keyboard">
+					Fly: arrow keys · Fire: Space · Bomb: B · Pause: Escape<br>
+					You can change the keys in the options.
+				</span>
+				<span class="fingers">
+					Fly with the arrows on the left, or your thumb between them.<br>
+					Tap the menus to choose something.
+				</span><br><br>
+				© 2011 Javier Martin Garcia ·
+				<a href="https://github.com/midzer/friking-shark">Source code</a> ·
+				<a href="License.txt">GPL-3.0-or-later</a>
+			</small>
+		</div>
+		<div id="loading">
+			<div id="spinner"></div>
+			<div id="progress">Loading…</div>
+		</div>
+		<div id="message">
+			<p id="text"></p>
+			<button id="retry">Retry</button>
+		</div>
+	</div>
+
+	<script src="touch.js"></script>
+	<script src="page.js"></script>
+</body>
+</html>

@@ -42,6 +42,7 @@ enum eInterfaceStage
 	eInterfaceStage_Playing,
 	eInterfaceStage_WaitingForContinuePause,
 	eInterfaceStage_LaunchNextLevel,
+	eInterfaceStage_GameOver,
 	eInterfaceStage_HighScores,
 	eInterfaceStage_WaitingForDemoEndCourtain,
 	eInterfaceStage_WaitingForDemoEndCourtainLoading,
@@ -97,8 +98,6 @@ class CMainWindow: virtual public CGameWindowBase,virtual public IGameInterfaceW
 	eInterfaceStage m_eStage;
 
 	CConfigFile m_GUIConfigFile;
-	CConfigFile m_HighScoresConfigFile;
-	CConfigFile m_PlayerProfileConfigFile;
 
 	IGameGUILabel        *m_piSTBackground;
 	IGameInterfaceWindow *m_piGameInterface;
@@ -123,7 +122,23 @@ class CMainWindow: virtual public CGameWindowBase,virtual public IGameInterfaceW
 	
 	SPlayerData m_PlayerData;
 	
+	// The main menu or a dialog that was opened from it.
+	bool m_bMainMenuOpen;
+
 	void Destroy();
+	void OpenMainMenu();
+	void ProcessMainMenuAction(eMainMenuAction eAction);
+	void CloseMainMenu();
+	void OpenOptionsMenu(std::function<void()> fOnBack);
+	void PauseForGameMenu();
+	void OpenGameMenu();
+	void ProcessGameMenuAction(eGameMenuAction eAction);
+	void ContinueGame();
+	void ShowHighScoresAfterGame(SGameState sGameState);
+	void ProcessBenchmark();
+	bool IsPlaying();
+	void LoadPlayerData();
+	void SavePlayerData();
 	
 public:
 	// Sobrecarga para cambiar el valor por defecto del sistema de referencia.

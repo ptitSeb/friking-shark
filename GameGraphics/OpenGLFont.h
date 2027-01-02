@@ -18,7 +18,7 @@
 
 #pragma once
 #include "GameGraphics.h"
-#ifdef USE_SDL2
+#if defined(USE_SDL2) && !defined(__EMSCRIPTEN__)
 #include <SDL2/SDL_ttf.h>
 #endif
 
@@ -28,6 +28,8 @@ struct SOpenGLSystemFont
 #ifdef WIN32
 	HFONT hFont;
 	TEXTMETRIC sFontMetrics;
+#elif defined(__EMSCRIPTEN__)
+	// There are no system fonts, see COpenGLFont::Unserialize().
 #elif defined(USE_SDL2)
 	TTF_Font* hFont;
 #else

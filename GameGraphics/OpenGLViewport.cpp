@@ -19,6 +19,10 @@
 #include "./stdafx.h"
 #include "OpenGLGraphics.h"
 #include "OpenGLViewport.h"
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include <emscripten/html5.h>
+#endif
 
 #ifdef WIN32
   #define VIEWPORT_CLASSNAME "OpenGLViewport"
@@ -677,6 +681,7 @@ COpenGLViewport::COpenGLViewport(void)
 {
 	m_piCallBack=NULL;
 	m_bVerticalSync=false;
+	m_bExitRequested=false;
 
 #ifdef WIN32
 	m_nLastMouseMoveX=-100000;
@@ -987,6 +992,31 @@ LRESULT COpenGLViewport::WindowProc(HWND  hWnd,UINT  uMsg, WPARAM  wParam,LPARAM
 }
 #endif
 
+#ifdef __EMSCRIPTEN__
+static SDL_Window *g_pWebWindow=NULL;
+
+bool COpenGLViewport::CreateWebWindow(unsigned int w,unsigned int h)
+{
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
+	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);
+	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,24);
+	m_pWindow=SDL_CreateWindow("Friking Shark",0,0,w,h,SDL_WINDOW_SHOWN|SDL_WINDOW_OPENGL);
+	if(!m_pWindow){RTTRACE("COpenGLViewport::CreateWebWindow -> Failed to create SDL Window: %s",SDL_GetError());return false;}
+	m_pContext=SDL_GL_CreateContext(m_pWindow);
+	if(!m_pContext){RTTRACE("COpenGLViewport::CreateWebWindow -> Failed to create OpenGL Context: %s",SDL_GetError());return false;}
+	g_pWebWindow=m_pWindow;
+	return true;
+}
+
+// The page calls this when its size has changed. The size is in real pixels.
+extern "C" EMSCRIPTEN_KEEPALIVE void WebSetCanvasSize(int w,int h)
+{
+	if(g_pWebWindow && !BenchmarkIsActive()){SDL_SetWindowSize(g_pWebWindow,w,h);}
+}
+#endif
+
 bool COpenGLViewport::CreateWindowed(unsigned int x, unsigned int y, unsigned int w, unsigned int h)
 {
 	bool bOk=false;
@@ -1016,6 +1046,8 @@ bool COpenGLViewport::CreateWindowed(unsigned int x, unsigned int y, unsigned in
 	}
 	bOk=(m_hRenderContext!=NULL);
 	if(!bOk){RTTRACE("COpenGLViewport::Create -> Failed to get OpenGL render context");}
+#elif defined(__EMSCRIPTEN__)
+	bOk=CreateWebWindow(w,h);
 #elif defined(USE_SDL2)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
@@ -1053,6 +1085,7 @@ bool COpenGLViewport::CreateWindowed(unsigned int x, unsigned int y, unsigned in
 
 bool COpenGLViewport::CreateFullScreen(unsigned int w,unsigned int h,unsigned int bpp,unsigned int rate)
 {
+	if(BenchmarkIsActive()){return CreateWindowed(0,0,BenchmarkGetConfig().nWidth,BenchmarkGetConfig().nHeight);}
 	bool bOk=false;
 #ifdef WIN32
 	WNDCLASSEX		wcex={0};
@@ -1087,6 +1120,10 @@ bool COpenGLViewport::CreateFullScreen(unsigned int w,unsigned int h,unsigned in
 	}
 	bOk=(m_hRenderContext!=NULL);
 	if(!bOk){RTTRACE("COpenGLViewport::Create -> Failed to get OpenGL render context");}
+#elif defined(__EMSCRIPTEN__)
+	// The page decides about the size, see WebSetCanvasSize().
+	emscripten_get_canvas_element_size("#canvas",(int*)&w,(int*)&h);
+	bOk=CreateWebWindow(w,h);
 #elif defined(USE_SDL2)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
@@ -1128,6 +1165,11 @@ void COpenGLViewport::Destroy()
 #ifdef WIN32
 	if(m_hWnd){DestroyWindow(m_hWnd);m_hWnd=NULL;}
 	SetVideoMode(&m_OriginalVideoMode);
+#elif defined(__EMSCRIPTEN__)
+	// The picture stays. Besides, textures are deleted later than this.
+	g_pWebWindow=NULL;
+	m_pContext=NULL;
+	m_pWindow=NULL;
 #elif defined(USE_SDL2)
 	SDL_GL_DeleteContext(m_pContext);
 	SDL_DestroyWindow(m_pWindow);
@@ -1211,8 +1253,25 @@ void COpenGLViewport::SetCallBack(IGenericViewportCallBack *pCallBack)
 	m_piCallBack=pCallBack;
 }
 
+// Writes the current frame to a PPM file.
+static void SaveBenchmarkShot(const std::string &sFileName,int nWidth,int nHeight)
+{
+	std::vector<unsigned char> vPixels(nWidth*nHeight*4);
+	glReadPixels(0,0,nWidth,nHeight,GL_RGBA,GL_UNSIGNED_BYTE,&vPixels[0]);
+	FILE *pFile=fopen(sFileName.c_str(),"wb");
+	if(!pFile){RTTRACE("SaveBenchmarkShot -> Failed to write %s",sFileName.c_str());return;}
+	fprintf(pFile,"P6\n%d %d\n255\n",nWidth,nHeight);
+	for(int y=nHeight-1;y>=0;y--)
+	{
+		for(int x=0;x<nWidth;x++){fwrite(&vPixels[(y*nWidth+x)*4],1,3,pFile);}
+	}
+	fclose(pFile);
+}
+
 void COpenGLViewport::Render()
 {
+	double dStartTime=BenchmarkIsActive()?BenchmarkGetPreciseTime():0;
+
 	glFrontFace(GL_CCW);
 	glEnable(GL_POINT_SMOOTH);
 	glDisable(GL_POLYGON_SMOOTH);
@@ -1230,9 +1289,25 @@ void COpenGLViewport::Render()
 	glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
 
 	if(m_piCallBack){m_piCallBack->OnRender();}
+
+	if(BenchmarkIsActive())
+	{
+		double dCPUTime=BenchmarkGetPreciseTime()-dStartTime;
+		// Wait for the graphics card, glFinish() alone doesn't do that in browsers.
+		unsigned char pPixel[4];
+		glFinish();
+		glReadPixels(0,0,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pPixel);
+		BenchmarkAddFrame(dCPUTime,BenchmarkGetPreciseTime()-dStartTime);
+		std::string sShotFileName=BenchmarkGetShotFileName();
+		if(sShotFileName!="")
+		{
+			unsigned int nWidth=0,nHeight=0;
+			GetSize(&nWidth,&nHeight);
+			SaveBenchmarkShot(sShotFileName,nWidth,nHeight);
+		}
+	}
 	
 	glFlush();
-	glFinish();
 	
 #ifdef WIN32
 	SwapBuffers(m_hDC);
@@ -1260,6 +1335,7 @@ void COpenGLViewport::OnMove(unsigned x,unsigned y){if(m_piCallBack){m_piCallBac
 
 void COpenGLViewport::SetVSync(bool bVSync)
 {
+	if(BenchmarkIsActive()){bVSync=false;}
 	m_bVerticalSync=bVSync;
 
 #ifdef WIN32
@@ -1302,63 +1378,78 @@ void COpenGLViewport::EnterLoop()
 #ifdef WIN32
 	while(m_hWnd)
 	{
-		MSG msg;
-		while(PeekMessage(&msg,NULL,0,0,FALSE))
-		{
-			if(msg.hwnd==m_hWnd && msg.message==WM_GL_VIEWPORT_END_LOOP)
-			{
-				PeekMessage(&msg,NULL,0,0,TRUE);
-				InvalidateRect(msg.hwnd,NULL,FALSE);
-				return;
-			}
-			GetMessage(&msg,NULL,0,0);
-			TranslateMessage(&msg);
-			DispatchMessage(&msg);
-		}
-		if(m_hWnd)
-		{
-			InvalidateRect(m_hWnd,NULL,FALSE);
-		}
+		if(!ProcessFrame()){return;}
 	}
 #elif defined(USE_SDL2)
-	SDL_Event event;
 	int nLoopId=++m_nLoopDepth;
 
 	while(m_pWindow!=NULL && m_nLoopDepth>=nLoopId && !m_bSDLExit)
 	{
-		while(m_pWindow!=NULL && SDL_PollEvent(&event))
-		{
-			bool bBreakLoop=false;
-			ProcessSDLEvent(event,&bBreakLoop);
-			if(bBreakLoop){return;}
-		}
-		SDL_GL_MakeCurrent(m_pWindow, m_pContext);
-		Render();
+		if(!ProcessFrame()){return;}
 	}
 #else
-	XEvent event;
 	int nLoopId=++m_nLoopDepth;
 
 	while(m_XWindow!=None && m_nLoopDepth>=nLoopId && !m_bXExit)
 	{	
-		while(m_XWindow!=None && XCheckWindowEvent(m_pXDisplay,m_XWindow,X_WINDOWS_EVENT_MASK,&event))
-		{
-			bool bBreakLoop=false;
-			ProcessXEvent(event,&bBreakLoop);
-			if(bBreakLoop){return;}
-		}
-		glXMakeCurrent(m_pXDisplay,m_XWindow,m_pGLXContext);
-		Render();
+		if(!ProcessFrame()){return;}
 	}
-
 #endif
 }
+
+bool COpenGLViewport::ProcessFrame()
+{
+#ifdef WIN32
+	MSG msg;
+	while(PeekMessage(&msg,NULL,0,0,FALSE))
+	{
+		if(msg.hwnd==m_hWnd && msg.message==WM_GL_VIEWPORT_END_LOOP)
+		{
+			PeekMessage(&msg,NULL,0,0,TRUE);
+			InvalidateRect(msg.hwnd,NULL,FALSE);
+			return false;
+		}
+		GetMessage(&msg,NULL,0,0);
+		TranslateMessage(&msg);
+		DispatchMessage(&msg);
+	}
+	if(m_hWnd)
+	{
+		InvalidateRect(m_hWnd,NULL,FALSE);
+	}
+#elif defined(USE_SDL2)
+	SDL_Event event;
+	while(m_pWindow!=NULL && SDL_PollEvent(&event))
+	{
+		bool bBreakLoop=false;
+		ProcessSDLEvent(event,&bBreakLoop);
+		if(bBreakLoop){return false;}
+	}
+	if(m_pWindow==NULL || m_bSDLExit){return false;}
+	SDL_GL_MakeCurrent(m_pWindow, m_pContext);
+	Render();
+#else
+	XEvent event;
+	while(m_XWindow!=None && XCheckWindowEvent(m_pXDisplay,m_XWindow,X_WINDOWS_EVENT_MASK,&event))
+	{
+		bool bBreakLoop=false;
+		ProcessXEvent(event,&bBreakLoop);
+		if(bBreakLoop){return false;}
+	}
+	if(m_XWindow==None || m_bXExit){return false;}
+	glXMakeCurrent(m_pXDisplay,m_XWindow,m_pGLXContext);
+	Render();
+#endif
+	return !m_bExitRequested;
+}
+
 void COpenGLViewport::ExitLoop()
 {
 #ifdef WIN32
 	PostMessage(m_hWnd,WM_GL_VIEWPORT_END_LOOP,0,0);
 #else
 	if(m_nLoopDepth>0){m_nLoopDepth--;}
+	else{m_bExitRequested=true;}
 #endif
 }
 
@@ -1422,6 +1513,7 @@ void  COpenGLViewport::ReleaseMouseCapture(){}
 
 bool  COpenGLViewport::IsKeyDown(unsigned int nKey)
 {
+	if(BenchmarkIsActive()){return BenchmarkIsKeyDown(nKey);}
 #ifdef WIN32
 	if(m_hWnd!=GetActiveWindow())
 	{
@@ -1504,7 +1596,10 @@ void  COpenGLViewport::ShowMouseCursor(bool bShow)
 
 bool COpenGLViewport::DetectDrag(double dx,double dy)
 {
-#ifdef WIN32
+#ifdef __EMSCRIPTEN__
+	// Nested loops aren't possible in browsers.
+	return false;
+#elif defined(WIN32)
 	unsigned int w=0,h=0;
 	GetSize(&w,&h);
 	GUITHREADINFO threadInfo={0};
@@ -1697,7 +1792,7 @@ bool COpenGLViewport::SetVideoMode(SVideoMode *pMode)
 
 #ifndef WIN32
 #ifdef USE_SDL2
-bool COpenGLViewport::WaitForSDLEvent(int nEventType)
+void COpenGLViewport::WaitForSDLEvent(int nEventType)
 {
 	SDL_Event event;
 	do
@@ -1797,6 +1892,10 @@ void COpenGLViewport::ProcessSDLEvent(SDL_Event &event,bool *pbBreakLoop)
 			}
 		}
 	}
+	else if (event.type==SDL_WINDOWEVENT && event.window.event==SDL_WINDOWEVENT_SIZE_CHANGED)
+	{
+		OnSize(event.window.data1,event.window.data2);
+	}
 	else if (event.type==SDL_QUIT) 
 	{
 		m_bSDLExit=true;
@@ -1838,7 +1937,7 @@ bool COpenGLViewport::GetFirstXineramaScreen(int *pX,int *pY,int *pW,int *pH)
 	return bRet;
 }
 
-bool COpenGLViewport::WaitForXEvent(int nEventType)
+void COpenGLViewport::WaitForXEvent(int nEventType)
 {
 	XEvent event;
 	do
@@ -2010,6 +2109,8 @@ bool COpenGLViewport::SetFullScreen(unsigned int w,unsigned int h,unsigned int b
 	SetWindowPos(m_hWnd,NULL,mode.fullscreenX,mode.fullscreenY,mode.fullscreenW,mode.fullscreenH,SWP_NOZORDER);
 	ShowWindow(m_hWnd,SW_MAXIMIZE);
 	return true;
+#elif defined(__EMSCRIPTEN__)
+	return true;
 #elif defined(USE_SDL2)
 	if(m_pWindow)
 		SDL_SetWindowFullscreen(m_pWindow, SDL_WINDOW_FULLSCREEN_DESKTOP);
@@ -2096,6 +2197,8 @@ bool COpenGLViewport::SetWindowed(unsigned int x,unsigned int y,unsigned int w,u
 	POINT p={0};
 	ClientToScreen(m_hWnd,&p);
 	SetWindowPos(m_hWnd,NULL,x-(p.x-wr.left),y-(p.y-wr.top),w+nonclientsize.cx,h+nonclientsize.cy,SWP_NOZORDER);
+	return true;
+#elif defined(__EMSCRIPTEN__)
 	return true;
 #elif defined(USE_SDL2)
 	if(m_pWindow)

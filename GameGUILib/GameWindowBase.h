@@ -212,6 +212,7 @@ public:
 	 bool SelectColorDialog(std::string sTitle,CVector *pvColor);
 	 bool SelectColorDialog(std::string sTitle,IGameGUIColorDialogCallback *piCallBack,CVector *pvColor);
 	 bool ConfirmDialog(std::string sText,std::string sTitle,EMessageDialogType eType);
+	 void ConfirmDialogAsync(std::string sText,std::string sTitle,EMessageDialogType eType,std::function<void(bool)> fOnDone);
 	 void MessageDialog(std::string sText,std::string sTitle,EMessageDialogType eType);
 	 bool InputDialog(std::string *psText,std::string sTitle);
 

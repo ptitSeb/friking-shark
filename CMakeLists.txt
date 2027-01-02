@@ -1,12 +1,12 @@
 # $Revision$ $Date$ $Author$
 
+CMAKE_MINIMUM_REQUIRED(VERSION 3.10...4.0)
+
 PROJECT (frikingshark)
 
-CMAKE_MINIMUM_REQUIRED(VERSION 2.8.4)
-
-if(COMMAND cmake_policy)
-	cmake_policy(SET CMP0003 NEW)
-endif(COMMAND cmake_policy)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+	set(CMAKE_BUILD_TYPE Release CACHE STRING "Release, RelWithDebInfo, Debug or MinSizeRel" FORCE)
+endif()
 
 option(PANDORA "Set to ON if targeting an OpenPandora device" ${PANDORA})
 option(MACOS "Set to ON if targeting a MAC" ${MACOS})
@@ -15,7 +15,19 @@ option(GSALT "Set to ON for using libgsalt to reduce triangle count" ${GSALT})
 option(SDL "Set to ON for using SDL2 instead of X11" ${SDL})
 option(STATIC_BUILD "Set to ON for a Static build" ${STATIC_BUILD})
 
-if(NOT SDL)
+if(EMSCRIPTEN)
+	# The web version, see web/build.sh.
+	set(SDL ON)
+	set(STATIC_BUILD ON)
+	add_definitions(-DUSE_SDL2)
+	set(WEB_PORTS --use-port=sdl2 --use-port=vorbis --use-port=ogg)
+	add_compile_options(${WEB_PORTS})
+	add_link_options(${WEB_PORTS})
+	set(OPENAL_LIBRARY openal)
+	if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+		add_link_options(-sGL_ASSERTIONS=1 -sASSERTIONS=2)
+	endif()
+elseif(NOT SDL)
 	FIND_PACKAGE ( X11 REQUIRED )
 	FIND_LIBRARY (XRANDR_LIBARY Xrandr /usr/local/lib /usr/lib /sw/lib)
 	FIND_LIBRARY (XINERAMA_LIBRARY Xinerama /usr/local/lib /usr/lib /sw/lib)
@@ -28,9 +40,15 @@ else()
 	endif()
 	add_definitions(-DUSE_SDL2)
 endif()
+if(NOT EMSCRIPTEN)
+# libGL has the extensions, libOpenGL has not.
+set(OpenGL_GL_PREFERENCE LEGACY)
 FIND_PACKAGE ( OpenGL REQUIRED )
 FIND_PACKAGE ( OpenAL REQUIRED )
-FIND_LIBRARY (ALUT_LIBRARY alut /usr/local/lib /usr/lib /sw/lib)
+# The library with the basic functions only, GLU isn't used.
+if(OPENGL_gl_LIBRARY)
+	set(OPENGL_LIBRARY ${OPENGL_gl_LIBRARY})
+endif()
 if(PANDORA)
  FIND_LIBRARY (VORBISFILE_LIBRARY vorbisidec /usr/local/lib /usr/lib /sw/lib)
  FIND_LIBRARY (VORBIS_LIBRARY vorbisidec /usr/local/lib /usr/lib /sw/lib)
@@ -39,6 +57,7 @@ else()
  FIND_LIBRARY (VORBIS_LIBRARY vorbis /usr/local/lib /usr/lib /sw/lib)
 endif()
 FIND_LIBRARY (OGG_LIBRARY ogg /usr/local/lib /usr/lib /sw/lib)
+endif()
 
 # FIND_PACKAGE ( Vorbis REQUIRED )
 set(CMAKE_SHARED_LIBRARY_PREFIX )
@@ -57,6 +76,9 @@ if(GSALT)
 endif()
 if(STATIC_BUILD)
     add_definitions(-DSTATIC_BUILD)
+else()
+    # The modules are shared libraries, and the static ones are linked into them.
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
 
 
@@ -78,12 +100,19 @@ INCLUDE_DIRECTORIES (
 
 # Sources
 
+if(NOT EMSCRIPTEN)
+	# Editors and test tools
+	set(TOOL_SYSTEMS IATestSystems BSPDebugger EntityEditor FormationEditor ScenarioEditor)
+	INCLUDE ( ./BSPDebugger/CMakeLists.txt )
+	INCLUDE ( ./EntityEditor/CMakeLists.txt )
+	INCLUDE ( ./FormationEditor/CMakeLists.txt )
+	INCLUDE ( ./IATestSystems/CMakeLists.txt )
+	INCLUDE ( ./ScenarioEditor/CMakeLists.txt )
+endif()
+
 INCLUDE ( ./AirUnitTypes/CMakeLists.txt )
 INCLUDE ( ./AnimationSystems/CMakeLists.txt )
-INCLUDE ( ./BSPDebugger/CMakeLists.txt )
 INCLUDE ( ./BonusTypes/CMakeLists.txt )
-INCLUDE ( ./EntityEditor/CMakeLists.txt )
-INCLUDE ( ./FormationEditor/CMakeLists.txt )
 INCLUDE ( ./GameEngine/CMakeLists.txt )
 INCLUDE ( ./GameGraphics/CMakeLists.txt )
 INCLUDE ( ./GameGUI/CMakeLists.txt )
@@ -91,10 +120,8 @@ INCLUDE ( ./GameManagers/CMakeLists.txt )
 INCLUDE ( ./GameRunTime/CMakeLists.txt )
 INCLUDE ( ./GroundUnitTypes/CMakeLists.txt )
 INCLUDE ( ./GUISystems/CMakeLists.txt )
-INCLUDE ( ./IATestSystems/CMakeLists.txt )
 INCLUDE ( ./ParticleSystems/CMakeLists.txt )
 INCLUDE ( ./PlayAreaElements/CMakeLists.txt )
-INCLUDE ( ./ScenarioEditor/CMakeLists.txt )
 INCLUDE ( ./SoundSystems/CMakeLists.txt )
 INCLUDE ( ./WeaponTypes/CMakeLists.txt )
 
@@ -103,22 +130,6 @@ INCLUDE ( ./WeaponTypes/CMakeLists.txt )
 #ELSE (NOT WINDOWS)
 #	ADD_DEFINITIONS(-D_SCL_SECURE_NO_WARNINGS )
 #ENDIF (NOT WINDOWS)
-
-# -fPIC
-IF(UNIX AND NOT WIN32)
-  ADD_DEFINITIONS(-O3 -g)
-  FIND_PROGRAM(CMAKE_UNAME uname /bin /usr/bin /usr/local/bin )
-  IF(CMAKE_UNAME)
-    EXEC_PROGRAM(uname ARGS -m OUTPUT_VARIABLE CMAKE_SYSTEM_PROCESSOR)
-    SET(CMAKE_SYSTEM_PROCESSOR ${CMAKE_SYSTEM_PROCESSOR} CACHE INTERNAL
-"processor type (i386 and x86_64)")
-    IF(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
-      ADD_DEFINITIONS(-fPIC)
-    ELSEIF(CMAKE_SYSTEM_PROCESSOR MATCHES "armv7l")
-     ADD_DEFINITIONS(-fPIC)
-    ENDIF(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
-  ENDIF(CMAKE_UNAME)
-ENDIF(UNIX AND NOT WIN32)
 
 
 # Main build details.
@@ -135,6 +146,10 @@ ADD_SUBDIRECTORY (
 ADD_SUBDIRECTORY (
 ./GameEntityLib
 )
+
+if(EMSCRIPTEN)
+	return()
+endif()
 
 install(TARGETS GameEngine GameRunTime GameGraphics GameGUI AirUnitTypes AnimationSystems BonusTypes GameManagers GroundUnitTypes GUISystems ParticleSystems PlayAreaElements SoundSystems WeaponTypes EntityEditor FormationEditor ScenarioEditor DESTINATION share/frikingshark/Bin/Release)
 install(DIRECTORY Demo/Resources/Models/ DESTINATION share/frikingshark/Resources/Models/ FILES_MATCHING PATTERN "*.gbs")
